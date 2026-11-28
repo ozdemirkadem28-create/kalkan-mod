@@ -1,24 +1,14 @@
 ﻿{
-    "name":  "kalkan-projesi",
-    "version":  "1.0.0",
-    "description":  "",
-    "main":  "database.js",
-    "scripts":  {
-                    "test":  "echo \"Error: no test specified\" \u0026\u0026 exit 1",
-                    "start":  "node server.js"
-                },
-    "keywords":  [
-
-                 ],
-    "author":  "",
-    "license":  "ISC",
-    "type":  "commonjs",
-    "dependencies":  {
-                         "@simplewebauthn/server":  "^14.1.0",
-                         "better-sqlite3":  "^13.2.0",
-                         "cors":  "^2.8.6",
-                         "express":  "^5.3.0",
-                         "qrcode":  "^1.5.4",
-                         "ws":  "^8.23.1"
-                     }
+  "name": "kalkan-mod",
+  "version": "1.0.0",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "better-sqlite3": "^11.8.1",
+    "cors": "^2.8.5",
+    "express": "^4.21.2",
+    "qrcode": "^1.5.4"
+  }
 }
