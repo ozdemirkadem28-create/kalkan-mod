@@ -6,17 +6,19 @@
   <style>
     body { font-family: 'Segoe UI', sans-serif; background: #0f172a; color: #f8fafc; padding: 20px; max-width: 850px; margin: auto; }
     .card { background: #1e293b; border-radius: 14px; padding: 22px; margin-bottom: 20px; border: 1px solid #334155; }
-    input { width: 100%; padding: 12px; border-radius: 8px; border: 1px solid #475569; background: #0f172a; color: white; margin: 8px 0 15px 0; box-sizing: border-box; font-size: 1rem; }
-    button { padding: 10px 18px; border: none; border-radius: 8px; font-weight: bold; cursor: pointer; font-size: 0.95rem; }
+    input { width: 100%; padding: 11px; border-radius: 8px; border: 1px solid #475569; background: #0f172a; color: white; margin: 6px 0 14px 0; box-sizing: border-box; font-size: 0.95rem; }
+    button { padding: 10px 16px; border: none; border-radius: 8px; font-weight: bold; cursor: pointer; font-size: 0.9rem; }
     .btn-primary { background: #38bdf8; color: #0f172a; width: 100%; padding: 12px; }
     .btn-success { background: #22c55e; color: #052e16; width: 100%; padding: 12px; margin-top: 10px; }
     .btn-ban { background: #ef4444; color: white; padding: 6px 12px; font-size: 0.85rem; }
     .btn-unban { background: #f59e0b; color: #0f172a; padding: 6px 12px; font-size: 0.85rem; }
     table { width: 100%; border-collapse: collapse; margin-top: 12px; }
-    th, td { padding: 12px; text-align: left; border-bottom: 1px solid #334155; }
+    th, td { padding: 11px; text-align: left; border-bottom: 1px solid #334155; }
     th { color: #94a3b8; font-size: 0.85rem; }
     .live-dot { display: inline-block; width: 9px; height: 9px; background: #22c55e; border-radius: 50%; margin-right: 6px; animation: pulse 1.5s infinite; }
     @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.3; } }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; }
+    @media(max-width:650px){ .grid-2 { grid-template-columns: 1fr; } }
   </style>
 </head>
 <body>
@@ -35,7 +37,7 @@
     <div class="card" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
       <div>
         <h2 style="margin:0; color:#38bdf8;">🛡️ <span id="titleUser"></span> - Kontrol Merkezi</h2>
-        <span style="font-size:0.8rem; color:#94a3b8;"><span class="live-dot"></span>Canlı İzleme Aktif (2 sn'de bir otomatik yenilenir)</span>
+        <span style="font-size:0.8rem; color:#94a3b8;"><span class="live-dot"></span>Canlı İzleme & Moderatör Senkronizasyonu Aktif</span>
       </div>
       <div>
         <button id="shieldBtn" onclick="toggleShield()"></button>
@@ -44,7 +46,7 @@
     </div>
 
     <div class="card">
-      <h3 style="margin-top:0; color:#4ade80;">✅ Doğrulanmış İzleyiciler (<span id="vCount">0</span>)</h3>
+      <h3 style="margin-top:0; color:#4ade80;">✅ Doğrulanmış Aktif İzleyiciler (<span id="vCount">0</span>)</h3>
       <table><thead><tr><th>Kullanıcı</th><th>Cihaz ID</th><th>İşlem</th></tr></thead><tbody id="viewerList"></tbody></table>
     </div>
 
@@ -52,12 +54,36 @@
       <h3 style="margin-top:0; color:#f87171;">⛔ Banlı Cihazlar (<span id="bCount">0</span>)</h3>
       <table><thead><tr><th>Cihaz ID</th><th>Tarih</th><th>İşlem</th></tr></thead><tbody id="bannedList"></tbody></table>
     </div>
+
+    <div class="card">
+      <h3 style="margin-top:0; color:#38bdf8;">⚙️ Otomatik Koruma & Kick API Bağlantı Ayarları</h3>
+      <div class="grid-2">
+        <div>
+          <label>Kick Yayıncı ID (Broadcaster ID):</label>
+          <input type="text" id="kickId" placeholder="Kick API açıldığında girilecek">
+        </div>
+        <div>
+          <label>Kick API Erişim Anahtarı (Access Token):</label>
+          <input type="password" id="kickToken" placeholder="Değiştirmek için yeni token girin">
+        </div>
+      </div>
+      <label style="display:flex; align-items:center; gap:8px; cursor:pointer; margin-bottom:14px;">
+        <input type="checkbox" id="autoBanCheck" style="width:auto; margin:0;" checked>
+        <span>🤖 <b>Otomatik Ban Motoru:</b> Kick moderatörlerinin banladığı kişilerin cihazlarını otomatik mühürle ve klon hesapları engelle</span>
+      </label>
+      <div style="display:flex; gap:10px; flex-wrap:wrap;">
+        <button onclick="saveSettings()" style="background:#38bdf8; color:#0f172a;">💾 Ayarları Kaydet</button>
+        <button onclick="simulateModBan()" style="background:#8b5cf6; color:white;">🧪 Moderatör Banını Test Et</button>
+      </div>
+      <p id="settingsMsg" style="color:#4ade80; font-weight:bold; margin-top:10px; margin-bottom:0;"></p>
+    </div>
   </div>
 
   <script>
     let token = localStorage.getItem('kalkan_token');
     let currentShield = 1;
     let pollTimer = null;
+    let settingsLoaded = false;
 
     if (token) showDashboard();
 
@@ -88,10 +114,7 @@
     async function refreshData() {
       if (!token) return;
       try {
-        const r = await fetch('/api/admin/dashboard?t=' + Date.now(), {
-          headers: { 'Authorization': token },
-          cache: 'no-store'
-        });
+        const r = await fetch('/api/admin/dashboard?t=' + Date.now(), { headers: { 'Authorization': token }, cache: 'no-store' });
         if (r.status === 401) return logout();
         const d = await r.json();
         currentShield = d.shieldActive;
@@ -99,6 +122,12 @@
         sb.textContent = currentShield ? '🟢 Kalkan: AÇIK' : '⚪ Kalkan: KAPALI';
         sb.style.background = currentShield ? '#22c55e' : '#64748b';
         sb.style.color = currentShield ? '#052e16' : 'white';
+
+        if (!settingsLoaded) {
+          document.getElementById('kickId').value = d.kickBroadcasterId || '';
+          document.getElementById('autoBanCheck').checked = d.autoBanActive === 1;
+          settingsLoaded = true;
+        }
 
         const activeViewers = d.viewers.filter(v => !d.banned.some(b => b.credential_id === v.credential_id));
         document.getElementById('vCount').textContent = activeViewers.length;
@@ -113,35 +142,45 @@
       } catch (e) {}
     }
 
+    async function saveSettings() {
+      await fetch('/api/admin/settings', {
+        method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': token },
+        body: JSON.stringify({
+          kickBroadcasterId: document.getElementById('kickId').value,
+          kickAccessToken: document.getElementById('kickToken').value,
+          bannedWords: '',
+          autoBanActive: document.getElementById('autoBanCheck').checked
+        })
+      });
+      document.getElementById('settingsMsg').textContent = '✅ Ayarlar kalıcı olarak kaydedildi!';
+      setTimeout(() => document.getElementById('settingsMsg').textContent = '', 3000);
+    }
+
+    async function simulateModBan() {
+      const targetUser = prompt('Kick moderatörünün sohbetten banladığı kullanıcı adını yazın:');
+      if (!targetUser) return;
+      const r = await fetch('/api/kick/webhook', {
+        method: 'POST', headers: { 'Content-Type': 'application/json', 'kick-event-type': 'mod_ban_sim' },
+        body: JSON.stringify({ streamer_username: localStorage.getItem('kalkan_user'), username: targetUser })
+      });
+      const d = await r.json();
+      alert('🤖 Moderatör banı yakalandı! Cihaz otomatik mühürlendi (' + (d.syncedDevices || 0) + ' cihaz).');
+      refreshData();
+    }
+
     async function toggleShield() {
-      await fetch('/api/admin/toggle-shield', {
-        method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': token },
-        body: JSON.stringify({ active: currentShield ? 0 : 1 })
-      });
+      await fetch('/api/admin/toggle-shield', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': token }, body: JSON.stringify({ active: currentShield ? 0 : 1 }) });
       refreshData();
     }
-
     async function banDevice(credentialId) {
-      await fetch('/api/ban-device', {
-        method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': token },
-        body: JSON.stringify({ credentialId })
-      });
+      await fetch('/api/ban-device', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': token }, body: JSON.stringify({ credentialId }) });
       refreshData();
     }
-
     async function unbanDevice(credentialId) {
-      await fetch('/api/unban-device', {
-        method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': token },
-        body: JSON.stringify({ credentialId })
-      });
+      await fetch('/api/unban-device', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': token }, body: JSON.stringify({ credentialId }) });
       refreshData();
     }
-
-    function logout() {
-      if (pollTimer) clearInterval(pollTimer);
-      localStorage.removeItem('kalkan_token');
-      location.reload();
-    }
+    function logout() { if (pollTimer) clearInterval(pollTimer); localStorage.removeItem('kalkan_token'); location.reload(); }
   </script>
 </body>
 </html>
