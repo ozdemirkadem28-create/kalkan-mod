@@ -29,40 +29,46 @@ function syncRamCache() {
 syncRamCache();
 
 const webauthnHelper = `
-async function getOrCreateBiometric(userLabel) {
+async function getOrCreateDeviceId(userLabel) {
   let savedId = localStorage.getItem('kalkan_hw_id');
   const cb = new Uint8Array(32);
   crypto.getRandomValues(cb);
-  if (savedId) {
+  if (savedId && !savedId.startsWith('fb_')) {
     try {
       const rawId = Uint8Array.from(atob(savedId.replace(/-/g,'+').replace(/_/g,'/')), c => c.charCodeAt(0));
       await navigator.credentials.get({
-        publicKey: {
-          challenge: cb,
-          allowCredentials: [{ id: rawId, type: 'public-key' }],
-          userVerification: 'preferred',
-          timeout: 60000
-        }
+        publicKey: { challenge: cb, allowCredentials: [{ id: rawId, type: 'public-key' }], userVerification: 'discouraged', timeout: 30000 }
       });
       return savedId;
     } catch (e) {
       localStorage.removeItem('kalkan_hw_id');
     }
   }
-  const cb2 = new Uint8Array(32);
-  crypto.getRandomValues(cb2);
-  const cred = await navigator.credentials.create({
-    publicKey: {
-      challenge: cb2,
-      rp: { name: 'Kalkan Mod', id: location.hostname },
-      user: { id: crypto.getRandomValues(new Uint8Array(16)), name: userLabel, displayName: userLabel },
-      pubKeyCredParams: [{ alg: -7, type: 'public-key' }, { alg: -257, type: 'public-key' }],
-      authenticatorSelection: { authenticatorAttachment: 'platform', userVerification: 'preferred' },
-      timeout: 60000
+  try {
+    const cb2 = new Uint8Array(32);
+    crypto.getRandomValues(cb2);
+    const cred = await navigator.credentials.create({
+      publicKey: {
+        challenge: cb2,
+        rp: { name: 'Kalkan Mod', id: location.hostname },
+        user: { id: crypto.getRandomValues(new Uint8Array(16)), name: userLabel, displayName: userLabel },
+        pubKeyCredParams: [{ alg: -7, type: 'public-key' }, { alg: -257, type: 'public-key' }],
+        authenticatorSelection: { authenticatorAttachment: 'platform', userVerification: 'discouraged' },
+        timeout: 30000
+      }
+    });
+    localStorage.setItem('kalkan_hw_id', cred.id);
+    return cred.id;
+  } catch (bioErr) {
+    let fbId = localStorage.getItem('kalkan_fb_id');
+    if (!fbId) {
+      const raw = [navigator.userAgent, screen.width + 'x' + screen.height, Intl.DateTimeFormat().resolvedOptions().timeZone, crypto.randomUUID()].join('|');
+      const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(raw));
+      fbId = 'fb_' + Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('').slice(0, 32);
+      localStorage.setItem('kalkan_fb_id', fbId);
     }
-  });
-  localStorage.setItem('kalkan_hw_id', cred.id);
-  return cred.id;
+    return fbId;
+  }
 }
 `;
 
@@ -72,9 +78,9 @@ app.get('/', (req, res) => {
   <body><div class="card"><span id="deviceBadge" class="badge">Cihaz Algılanıyor...</span><h2 style="color:#38bdf8;margin:0 0 15px 0;">🛡️ Yayın Güvenlik Doğrulaması</h2>
   <label>Yayıncı Kanal Adı:</label><input type="text" id="streamerName" placeholder="Örn: YayıncıAdı">
   <label>Kick Kullanıcı Adın:</label><input type="text" id="viewerName" placeholder="Kullanıcı adınızı girin">
-  <button id="mobileBtn" class="btn-mobile" style="display:none;" onclick="verifyDirect()">👆 Parmak İzi / Cihaz Kilidi ile Doğrula</button>
+  <button id="mobileBtn" class="btn-mobile" style="display:none;" onclick="verifyDirect()">👆 Cihazı Doğrula ve Giriş Yap</button>
   <button id="pcBtn" class="btn-qr" style="display:none;" onclick="startQrLogin()">📱 Telefonla QR Kod Okutarak Doğrula</button>
-  <div id="qrContainer"><p style="font-weight:bold;margin:0 0 10px 0;">Telefon kamerasıyla okutun:</p><img id="qrImage" style="width:200px;height:200px;"/><p style="font-size:0.85rem;color:#475569;margin-bottom:0;">⏳ Telefondan parmak izi onayı bekleniyor...</p></div>
+  <div id="qrContainer"><p style="font-weight:bold;margin:0 0 10px 0;">Telefon kamerasıyla okutun:</p><img id="qrImage" style="width:200px;height:200px;"/><p style="font-size:0.85rem;color:#475569;margin-bottom:0;">⏳ Telefondan cihaz onayı bekleniyor...</p></div>
   <div id="resultBox" class="status-box"></div>
   <p style="font-size:0.75rem;color:#64748b;text-align:center;margin-top:16px;margin-bottom:0;">🔒 Biyometrik verileriniz cihazınızdan dışarı çıkmaz.</p></div>
   <script>
@@ -83,7 +89,7 @@ app.get('/', (req, res) => {
   document.getElementById('deviceBadge').innerText=isMobile?'📱 Mobil Cihaz':'💻 Bilgisayar (PC)';
   document.getElementById(isMobile?'mobileBtn':'pcBtn').style.display='block';
   let timer=null;
-  async function verifyDirect(){const s=document.getElementById('streamerName').value.trim(),v=document.getElementById('viewerName').value.trim(),rb=document.getElementById('resultBox');if(!s||!v)return alert('Lütfen yayıncı ve kullanıcı adını girin.');try{const credId=await getOrCreateBiometric(v);const r=await fetch('/api/verify-direct',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({streamerUsername:s,viewerUsername:v,credentialId:credId})});const d=await r.json();rb.style.display='block';rb.className=d.success?'status-box success':'status-box error';rb.textContent=d.message;}catch(e){rb.style.display='block';rb.className='status-box error';rb.textContent='❌ Doğrulama iptal edildi: '+e.message;}}
+  async function verifyDirect(){const s=document.getElementById('streamerName').value.trim(),v=document.getElementById('viewerName').value.trim(),rb=document.getElementById('resultBox');if(!s||!v)return alert('Lütfen yayıncı ve kullanıcı adını girin.');try{const credId=await getOrCreateDeviceId(v);const r=await fetch('/api/verify-direct',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({streamerUsername:s,viewerUsername:v,credentialId:credId})});const d=await r.json();rb.style.display='block';rb.className=d.success?'status-box success':'status-box error';rb.textContent=d.message;}catch(e){rb.style.display='block';rb.className='status-box error';rb.textContent='❌ Doğrulama hatası: '+e.message;}}
   async function startQrLogin(){const s=document.getElementById('streamerName').value.trim(),v=document.getElementById('viewerName').value.trim();if(!s||!v)return alert('Lütfen yayıncı ve kullanıcı adını girin.');document.getElementById('resultBox').style.display='none';const r=await fetch('/api/create-qr-session',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({streamerUsername:s,viewerUsername:v})});const d=await r.json();document.getElementById('qrImage').src=d.qrDataUrl;document.getElementById('qrContainer').style.display='block';if(timer)clearInterval(timer);timer=setInterval(async()=>{const c=await fetch('/api/check-qr-session/'+d.sessionId);const st=await c.json();if(st.status==='APPROVED'||st.status==='BANNED'){clearInterval(timer);document.getElementById('qrContainer').style.display='none';const rb=document.getElementById('resultBox');rb.style.display='block';rb.className=st.status==='APPROVED'?'status-box success':'status-box error';rb.textContent=st.message;}},2000);}
   </script></body></html>`);
 });
@@ -96,11 +102,11 @@ app.get('/mobile-verify/:sessionId', (req, res) => {
   res.send(`<!DOCTYPE html><html lang="tr"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>Telefon Onayı</title>
   <style>body{font-family:sans-serif;background:#0f172a;color:white;padding:20px;text-align:center}.box{background:#1e293b;padding:25px;border-radius:15px;margin-top:30px}button{width:100%;padding:16px;background:#22c55e;color:#052e16;border:none;border-radius:10px;font-size:1.1rem;font-weight:bold;margin-top:15px}</style></head>
   <body><div class="box"><h2>📱 PC Oturumu Onayı</h2><p id="desc"></p>
-  <button onclick="approve()">👆 Parmak İzi ile Onayla</button><p id="msg" style="margin-top:20px;font-weight:bold;"></p></div>
+  <button onclick="approve()">✅ Cihazı Onayla</button><p id="msg" style="margin-top:20px;font-weight:bold;"></p></div>
   <script>
   ${webauthnHelper}
   document.getElementById('desc').textContent = ${JSON.stringify(s.streamerUsername)} + ' yayınına ' + ${JSON.stringify(s.viewerUsername)} + ' hesabıyla girişi onaylayın.';
-  async function approve(){const msg=document.getElementById('msg');try{const credId=await getOrCreateBiometric(${JSON.stringify(s.viewerUsername)});const r=await fetch('/api/complete-qr-session',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({sessionId:${JSON.stringify(req.params.sessionId)},credentialId:credId})});const d=await r.json();msg.textContent=d.message;}catch(e){msg.textContent='❌ Hata: '+e.message;}}</script></body></html>`);
+  async function approve(){const msg=document.getElementById('msg');try{const credId=await getOrCreateDeviceId(${JSON.stringify(s.viewerUsername)});const r=await fetch('/api/complete-qr-session',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({sessionId:${JSON.stringify(req.params.sessionId)},credentialId:credId})});const d=await r.json();msg.textContent=d.message;}catch(e){msg.textContent='❌ Hata: '+e.message;}}</script></body></html>`);
 });
 
 function checkAccess(streamerUsername, viewerUsername, credentialId) {
