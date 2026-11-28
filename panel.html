@@ -2,131 +2,145 @@
 <html lang="tr">
 <head>
   <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Yayıncı Yönetim Paneli</title>
+  <title>Kalkan Mod - Yayıncı Kontrol Merkezi</title>
   <style>
-    body{font-family:'Segoe UI',sans-serif;background:#090d16;color:#f8fafc;padding:20px;margin:0}
-    .wrap{max-width:850px;margin:0 auto}
-    .login-box{max-width:400px;margin:80px auto;background:#1e293b;padding:30px;border-radius:16px;border:1px solid #334155;box-shadow:0 10px 25px rgba(0,0,0,0.5)}
-    .header{display:flex;justify-content:space-between;align-items:center;background:#1e293b;padding:20px;border-radius:12px;border:1px solid #334155;margin-bottom:20px;flex-wrap:wrap;gap:10px}
-    .card{background:#1e293b;padding:20px;border-radius:12px;border:1px solid #334155;margin-bottom:20px}
-    input{width:100%;padding:12px;border-radius:8px;border:1px solid #475569;background:#0f172a;color:white;margin:6px 0 15px 0;box-sizing:border-box}
-    button{padding:12px 16px;border:none;border-radius:8px;font-weight:bold;cursor:pointer;transition:0.2s}
-    .btn-login{width:100%;background:#38bdf8;color:#0f172a;font-size:1rem;margin-bottom:10px}
-    .btn-reg{width:100%;background:#334155;color:#f8fafc;font-size:0.9rem}
-    .btn-on{background:#22c55e;color:#052e16}
-    .btn-off{background:#64748b;color:white}
-    .btn-out{background:#ef4444;color:white}
-    .btn-ban{background:#ef4444;color:white;padding:6px 12px}
-    .btn-unban{background:#f59e0b;color:#451a03;padding:6px 12px}
-    table{width:100%;border-collapse:collapse;margin-top:10px}
-    th,td{text-align:left;padding:12px;border-bottom:1px solid #334155}
-    .err{color:#fca5a5;background:#7f1d1d;padding:10px;border-radius:8px;margin-bottom:12px;display:none;font-size:0.9rem}
+    body { font-family: 'Segoe UI', sans-serif; background: #0f172a; color: #f8fafc; padding: 20px; max-width: 850px; margin: auto; }
+    .card { background: #1e293b; border-radius: 14px; padding: 22px; margin-bottom: 20px; border: 1px solid #334155; }
+    input { width: 100%; padding: 12px; border-radius: 8px; border: 1px solid #475569; background: #0f172a; color: white; margin: 8px 0 15px 0; box-sizing: border-box; font-size: 1rem; }
+    button { padding: 10px 18px; border: none; border-radius: 8px; font-weight: bold; cursor: pointer; font-size: 0.95rem; }
+    .btn-primary { background: #38bdf8; color: #0f172a; width: 100%; padding: 12px; }
+    .btn-success { background: #22c55e; color: #052e16; width: 100%; padding: 12px; margin-top: 10px; }
+    .btn-ban { background: #ef4444; color: white; padding: 6px 12px; font-size: 0.85rem; }
+    .btn-unban { background: #f59e0b; color: #0f172a; padding: 6px 12px; font-size: 0.85rem; }
+    table { width: 100%; border-collapse: collapse; margin-top: 12px; }
+    th, td { padding: 12px; text-align: left; border-bottom: 1px solid #334155; }
+    th { color: #94a3b8; font-size: 0.85rem; }
+    .live-dot { display: inline-block; width: 9px; height: 9px; background: #22c55e; border-radius: 50%; margin-right: 6px; animation: pulse 1.5s infinite; }
+    @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.3; } }
   </style>
 </head>
 <body>
+  <div id="authBox" class="card" style="max-width:420px; margin: 50px auto;">
+    <h2 style="color:#38bdf8; margin-top:0;">🔐 Yayıncı Paneli Girişi</h2>
+    <label>Yayıncı Kanal Adı:</label>
+    <input type="text" id="username" placeholder="Örn: TestYayinci">
+    <label>Panel Şifresi (En az 4 hane):</label>
+    <input type="password" id="password" placeholder="••••••">
+    <button class="btn-primary" onclick="auth('login')">Giriş Yap</button>
+    <button class="btn-success" onclick="auth('register')">Yeni Yayıncı Kaydı Oluştur</button>
+    <p id="authMsg" style="color:#fca5a5; font-weight:bold; margin-top:12px;"></p>
+  </div>
 
-<div id="authSection" class="login-box">
-  <h2 style="margin-top:0;color:#38bdf8;text-align:center;">🔐 Yayıncı Paneli Girişi</h2>
-  <div id="authErr" class="err"></div>
-  <label>Yayıncı Kanal Adı:</label>
-  <input type="text" id="authUser" placeholder="Örn: TestYayinci">
-  <label>Panel Şifresi:</label>
-  <input type="password" id="authPass" placeholder="••••••••">
-  <button class="btn-login" onclick="authAction('login')">Giriş Yap</button>
-  <button class="btn-reg" onclick="authAction('register')">Yeni Yayıncı Kaydı Oluştur</button>
-</div>
+  <div id="dashboardBox" style="display:none;">
+    <div class="card" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+      <div>
+        <h2 style="margin:0; color:#38bdf8;">🛡️ <span id="titleUser"></span> - Kontrol Merkezi</h2>
+        <span style="font-size:0.8rem; color:#94a3b8;"><span class="live-dot"></span>Canlı İzleme Aktif (2 sn'de bir otomatik yenilenir)</span>
+      </div>
+      <div>
+        <button id="shieldBtn" onclick="toggleShield()"></button>
+        <button onclick="logout()" style="background:#475569; color:white; margin-left:8px;">Çıkış</button>
+      </div>
+    </div>
 
-<div id="dashSection" class="wrap" style="display:none;">
-  <div class="header">
-    <div><h2 style="margin:0;color:#38bdf8;">👑 <span id="titleUser"></span> Kontrol Merkezi</h2></div>
-    <div style="display:flex;gap:10px;">
-      <button id="shieldBtn" class="btn-on">🛡️ Kalkan: AÇIK</button>
-      <button class="btn-out" onclick="logout()">Çıkış</button>
+    <div class="card">
+      <h3 style="margin-top:0; color:#4ade80;">✅ Doğrulanmış İzleyiciler (<span id="vCount">0</span>)</h3>
+      <table><thead><tr><th>Kullanıcı</th><th>Cihaz ID</th><th>İşlem</th></tr></thead><tbody id="viewerList"></tbody></table>
+    </div>
+
+    <div class="card">
+      <h3 style="margin-top:0; color:#f87171;">⛔ Banlı Cihazlar (<span id="bCount">0</span>)</h3>
+      <table><thead><tr><th>Cihaz ID</th><th>Tarih</th><th>İşlem</th></tr></thead><tbody id="bannedList"></tbody></table>
     </div>
   </div>
-  <div class="card"><h3 style="color:#22c55e;margin-top:0;">✅ Doğrulanmış İzleyiciler</h3><table><thead><tr><th>Kullanıcı</th><th>Cihaz ID</th><th>İşlem</th></tr></thead><tbody id="vTable"></tbody></table></div>
-  <div class="card"><h3 style="color:#ef4444;margin-top:0;">⛔ Banlı Cihazlar</h3><table><thead><tr><th>Cihaz ID</th><th>Tarih</th><th>İşlem</th></tr></thead><tbody id="bTable"></tbody></table></div>
-</div>
 
-<script>
-  let token = localStorage.getItem('streamer_token') || null;
-  let currentUser = localStorage.getItem('streamer_name') || null;
-  let isShieldOn = 1;
-  const btn = document.getElementById('shieldBtn');
+  <script>
+    let token = localStorage.getItem('kalkan_token');
+    let currentShield = 1;
+    let pollTimer = null;
 
-  if (token && currentUser) showDash();
+    if (token) showDashboard();
 
-  async function authAction(type) {
-    const username = document.getElementById('authUser').value.trim();
-    const password = document.getElementById('authPass').value.trim();
-    const err = document.getElementById('authErr');
-    err.style.display = 'none';
-    const r = await fetch('/api/admin/' + type, {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ username, password })
-    });
-    const d = await r.json();
-    if (!d.success) { err.innerText = d.message; err.style.display = 'block'; return; }
-    token = d.token; currentUser = d.username;
-    localStorage.setItem('streamer_token', token);
-    localStorage.setItem('streamer_name', currentUser);
-    showDash();
-  }
+    async function auth(mode) {
+      const username = document.getElementById('username').value.trim();
+      const password = document.getElementById('password').value.trim();
+      const r = await fetch('/api/admin/' + mode, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username, password })
+      });
+      const d = await r.json();
+      if (!d.success) return document.getElementById('authMsg').textContent = d.message;
+      token = d.token;
+      localStorage.setItem('kalkan_token', token);
+      localStorage.setItem('kalkan_user', d.username);
+      showDashboard();
+    }
 
-  function logout() {
-    localStorage.removeItem('streamer_token');
-    localStorage.removeItem('streamer_name');
-    location.reload();
-  }
+    function showDashboard() {
+      document.getElementById('authBox').style.display = 'none';
+      document.getElementById('dashboardBox').style.display = 'block';
+      document.getElementById('titleUser').textContent = localStorage.getItem('kalkan_user') || 'Yayıncı';
+      refreshData();
+      if (pollTimer) clearInterval(pollTimer);
+      pollTimer = setInterval(refreshData, 2000);
+    }
 
-  function showDash() {
-    document.getElementById('authSection').style.display = 'none';
-    document.getElementById('dashSection').style.display = 'block';
-    document.getElementById('titleUser').innerText = currentUser;
-    refresh();
-  }
+    async function refreshData() {
+      if (!token) return;
+      try {
+        const r = await fetch('/api/admin/dashboard?t=' + Date.now(), {
+          headers: { 'Authorization': token },
+          cache: 'no-store'
+        });
+        if (r.status === 401) return logout();
+        const d = await r.json();
+        currentShield = d.shieldActive;
+        const sb = document.getElementById('shieldBtn');
+        sb.textContent = currentShield ? '🟢 Kalkan: AÇIK' : '⚪ Kalkan: KAPALI';
+        sb.style.background = currentShield ? '#22c55e' : '#64748b';
+        sb.style.color = currentShield ? '#052e16' : 'white';
 
-  async function refresh() {
-    if (!token) return;
-    const r = await fetch('/api/admin/dashboard', { headers: { 'Authorization': token } });
-    if (r.status === 401) return logout();
-    const d = await r.json();
-    isShieldOn = d.shieldActive;
-    btn.textContent = isShieldOn ? '🛡️ Kalkan: AÇIK' : '⚪ Kalkan: KAPALI';
-    btn.className = isShieldOn ? 'btn-on' : 'btn-off';
+        document.getElementById('vCount').textContent = d.viewers.length;
+        document.getElementById('viewerList').innerHTML = d.viewers.map(v =>
+          `<tr><td><b>${v.viewer_username}</b></td><td style="font-family:monospace;font-size:0.85rem;color:#94a3b8;">${v.credential_id.slice(0,18)}...</td><td><button class="btn-ban" onclick="banDevice('${v.credential_id}')">Banla</button></td></tr>`
+        ).join('') || '<tr><td colspan="3" style="color:#64748b;">Henüz doğrulanmış aktif izleyici yok.</td></tr>';
 
-    const vt = document.getElementById('vTable');
-    vt.innerHTML = d.viewers.length ? '' : '<tr><td colspan="3">Henüz izleyici yok.</td></tr>';
-    d.viewers.forEach(v => {
-      const tr = document.createElement('tr');
-      tr.innerHTML = '<td>' + v.viewer_username + '</td><td>' + v.credential_id.slice(0,18) + '...</td><td><button class="btn-ban">Banla</button></td>';
-      tr.querySelector('button').onclick = async () => {
-        await fetch('/api/ban-device', {method:'POST',headers:{'Content-Type':'application/json','Authorization':token},body:JSON.stringify({credentialId:v.credential_id})});
-        refresh();
-      };
-      vt.appendChild(tr);
-    });
+        document.getElementById('bCount').textContent = d.banned.length;
+        document.getElementById('bannedList').innerHTML = d.banned.map(b =>
+          `<tr><td style="font-family:monospace;font-size:0.85rem;color:#fca5a5;">${b.credential_id.slice(0,18)}...</td><td style="font-size:0.85rem;color:#94a3b8;">${b.banned_at || '-'}</td><td><button class="btn-unban" onclick="unbanDevice('${b.credential_id}')">Banı Kaldır</button></td></tr>`
+        ).join('') || '<tr><td colspan="3" style="color:#64748b;">Banlı cihaz bulunmuyor.</td></tr>';
+      } catch (e) {}
+    }
 
-    const bt = document.getElementById('bTable');
-    bt.innerHTML = d.banned.length ? '' : '<tr><td colspan="3">Banlı cihaz yok.</td></tr>';
-    d.banned.forEach(b => {
-      const tr = document.createElement('tr');
-      tr.innerHTML = '<td>' + b.credential_id.slice(0,18) + '...</td><td>' + b.banned_at + '</td><td><button class="btn-unban">Banı Kaldır</button></td>';
-      tr.querySelector('button').onclick = async () => {
-        await fetch('/api/unban-device', {method:'POST',headers:{'Content-Type':'application/json','Authorization':token},body:JSON.stringify({credentialId:b.credential_id})});
-        refresh();
-      };
-      bt.appendChild(tr);
-    });
-  }
+    async function toggleShield() {
+      await fetch('/api/admin/toggle-shield', {
+        method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': token },
+        body: JSON.stringify({ active: currentShield ? 0 : 1 })
+      });
+      refreshData();
+    }
 
-  btn.onclick = async () => {
-    await fetch('/api/admin/toggle-shield', {
-      method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': token },
-      body: JSON.stringify({ active: isShieldOn ? 0 : 1 })
-    });
-    refresh();
-  };
-</script>
+    async function banDevice(credentialId) {
+      await fetch('/api/ban-device', {
+        method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': token },
+        body: JSON.stringify({ credentialId })
+      });
+      refreshData();
+    }
+
+    async function unbanDevice(credentialId) {
+      await fetch('/api/unban-device', {
+        method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': token },
+        body: JSON.stringify({ credentialId })
+      });
+      refreshData();
+    }
+
+    function logout() {
+      if (pollTimer) clearInterval(pollTimer);
+      localStorage.removeItem('kalkan_token');
+      location.reload();
+    }
+  </script>
 </body>
 </html>
