@@ -1,4 +1,4 @@
-﻿const express = require('express');
+const express = require('express');
 const cors = require('cors');
 const crypto = require('crypto');
 const QRCode = require('qrcode');
@@ -116,8 +116,8 @@ app.get('/api/admin/dashboard', requireAdmin, (req, res) => {
   res.json({ shieldActive: st.shield_active, viewers: db.prepare('SELECT * FROM devices ORDER BY id DESC').all(), banned: db.prepare('SELECT * FROM banned_devices WHERE streamer_username = ? ORDER BY banned_at DESC').all(s) });
 });
 app.post('/api/admin/toggle-shield', requireAdmin, (req, res) => { db.prepare('UPDATE streamers SET shield_active = ? WHERE username = ?').run(req.body.active, req.streamerUser); ramShield.set(req.streamerUser, req.body.active); res.json({ success: true }); });
-app.post('/api/ban-device', requireAdmin, (req, res) => { db.prepare('INSERT OR IGNORE INTO banned_devices (streamer_username, credential_id) VALUES (?, ?)').run(req.streamerUser, req.body.credentialId); ramBanned.add(req.streamerUser + ':' + req.body.credentialId); res.json({ success: true }); });
-app.post('/api/unban-device', requireAdmin, (req, res) => { db.prepare('DELETE FROM banned_devices WHERE streamer_username = ? AND credential_id = ?').run(req.streamerUser, req.body.credentialId); ramBanned.delete(req.streamerUser + ':' + req.body.credentialId); res.json({ success: true }); });
+app.post('/api/ban-device', requireAdmin, (req, res) => { const s = req.streamerUser.toLowerCase(); const cid = (req.body.credentialId || '').trim(); db.prepare('INSERT OR IGNORE INTO banned_devices (streamer_username, credential_id) VALUES (?, ?)').run(s, cid); ramBanned.add(s + ':' + cid); res.json({ success: true }); });
+app.post('/api/unban-device', requireAdmin, (req, res) => { const s = req.streamerUser.toLowerCase(); const cid = (req.body.credentialId || '').trim(); db.prepare('DELETE FROM banned_devices WHERE LOWER(streamer_username) = ? AND credential_id = ?').run(s, cid); ramBanned.delete(s + ':' + cid); syncRamCache(); res.json({ success: true }); });
 
 app.post('/api/kick/webhook', (req, res) => {
   res.status(200).json({ received: true, status: 'Kick API bekleniyor' });
