@@ -111,7 +111,7 @@ app.get('/', (req, res) => {
   document.getElementById(isMobile?'mobileBtn':'pcBtn').style.display='block';
   let timer=null;
   async function verifyDirect(){const s=document.getElementById('streamerName').value.trim(),v=document.getElementById('viewerName').value.trim(),rb=document.getElementById('resultBox');if(!s||!v)return alert('Lütfen yayıncı ve kullanıcı adını girin.');try{const credId=await getOrCreateDeviceId(v);const r=await fetch('/api/verify-direct',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({streamerUsername:s,viewerUsername:v,credentialId:credId})});const d=await r.json();rb.style.display='block';rb.className=d.success?'status-box success':'status-box error';rb.textContent=d.message;}catch(e){rb.style.display='block';rb.className='status-box error';rb.textContent='❌ Doğrulama hatası: '+e.message;}}
-  async function startQrLogin(){const s=document.getElementById('streamerName').value.trim(),v=document.getElementById('viewerName').value.trim();if(!s||!v)return alert('Lütfen yayıncı ve kullanıcı adını girin.');document.getElementById('resultBox').style.display='none';const r=await fetch('/api/create-qr-session',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({streamerUsername:s,viewerUsername:v})});const d=await r.json();document.getElementById('qrImage').src=d.qrDataUrl;document.getElementById('qrContainer').style.display='block';if(timer)clearInterval(timer);timer=setInterval(async()=>{const c=await fetch('/api/check-qr-session/'+d.sessionId);const st=await c.json();if(st.status==='APPROVED'||st.status==='BANNED'){clearInterval(timer);document.getElementById('qrContainer').style.display='none';const rb=document.getElementById('resultBox');rb.style.display='block';rb.className=st.status==='APPROVED'?'status-box success':'status-box error';rb.textContent=st.message;}},2000);}
+  async function startQrLogin(){const s=document.getElementById('streamerName').value.trim(),v=document.getElementById('viewerName').value.trim();if(!s||!v)return alert('Lütfen yayıncı ve kullanıcı adını girin.');document.getElementById('resultBox').style.display='none';const r=await fetch('/api/create-qr-session',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({streamerUsername:s,viewerUsername:v})});const d=await r.json();document.getElementById('qrImage').src=d.qrDataUrl;document.getElementById('qrContainer').style.display='block';if(timer)clearInterval(timer);timer=setInterval(async()=>{const c=await fetch('/api/check-qr-session/'+d.sessionId);const st=await c.json();if(st.status==='APPROVED'||st.status==='BANNED'){clearInterval(timer);document.getElementById('qrContainer').style.display='none';const rb=document.getElementById('resultBox');rb.style.display='block';rb.className=st.status==='APPROVED'?'status-box success':'status-box error';rb.textContent=st.message;if(st.status==='APPROVED'&&st.credentialId)startLiveWatch(s,st.credentialId);}},2000);}
   </script></body></html>`);
 });
 app.get('/yayinci-paneli', (req, res) => res.sendFile(__dirname + '/panel.html'));
@@ -138,6 +138,16 @@ function checkAccess(streamerUsername, viewerUsername, credentialId, clientIp) {
   ramVerified.add(credentialId);
   return { ok: true, msg: '✅ Doğrulama Başarılı! Artık Kick yayın sohbetine yazabilirsiniz.' };
 }
+
+app.post('/api/check-live-status', (req, res) => {
+  const s = (req.body.streamerUsername || '').trim().toLowerCase();
+  const cid = (req.body.credentialId || '').trim();
+  const ip = getClientIp(req);
+  if (ramBanned.has(s + ':' + cid) || (ip && ramBannedIps.has(s + ':' + ip))) {
+    return res.json({ banned: true, message: '⛔ ERİŞİM REDDEDİLDİ! Cihazınız veya ağınız bu yayıncı tarafından banlanmıştır.' });
+  }
+  res.json({ banned: false });
+});
 
 app.post('/api/verify-direct', (req, res) => { const r = checkAccess((req.body.streamerUsername||'').trim().toLowerCase(), (req.body.viewerUsername||'').trim(), req.body.credentialId, getClientIp(req)); res.json({ success: r.ok, message: r.msg }); });
 app.post('/api/create-qr-session', async (req, res) => {
