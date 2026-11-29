@@ -103,7 +103,7 @@ app.get('/', (req, res) => {
   <button id="pcBtn" class="btn-qr" style="display:none;" onclick="startQrLogin()">📱 Telefonla QR Kod Okutarak Doğrula</button>
   <div id="qrContainer"><p style="font-weight:bold;margin:0 0 10px 0;">Telefon kamerasıyla okutun:</p><img id="qrImage" style="width:200px;height:200px;"/><p style="font-size:0.85rem;color:#475569;margin-bottom:0;">⏳ Telefondan cihaz onayı bekleniyor...</p></div>
   <div id="resultBox" class="status-box"></div>
-  <p style="font-size:0.75rem;color:#64748b;text-align:center;margin-top:16px;margin-bottom:0;">🔒 Biyometrik verileriniz cihazınızdan dışarı çıkmaz.</p></div>
+  <p style="font-size:0.75rem;color:#64748b;text-align:center;margin-top:16px;margin-bottom:0;">🔒 Biyometrik verileriniz cihazınızdan dışarı çıkmaz.</p><div style="text-align:center;margin-top:14px;padding-top:12px;border-top:1px solid #334155;"><a href="/yayinci-paneli" style="color:#38bdf8;text-decoration:none;font-size:0.85rem;font-weight:600;">🛡️ Yayıncı Kontrol Paneli Girişi →</a></div></div>
   <script>${webauthnHelper}
   const urlP=new URLSearchParams(location.search);if(urlP.get('kanal'))document.getElementById('streamerName').value=urlP.get('kanal');
   const isMobile=/Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
