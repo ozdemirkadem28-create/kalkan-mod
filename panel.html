@@ -173,11 +173,14 @@
           `<tr><td><b>${v.viewer_username}</b></td><td style="font-family:monospace;font-size:0.85rem;color:#94a3b8;">${v.credential_id.slice(0,18)}...</td><td><button class="btn-ban" onclick="banDevice('${v.credential_id}')">${t.banB}</button></td></tr>`
         ).join('') || `<tr><td colspan="3" style="color:#64748b;">${t.noAct}</td></tr>`;
 
-        const seenBannedIps = new Set();
+        const seenBannedKeys = new Set();
         const uniqueBanned = d.banned.filter(b => {
           const ips = (b.ip_addr || '').split('|').map(x => x.trim()).filter(Boolean);
-          if (ips.length > 0 && ips.some(ip => seenBannedIps.has(ip))) return false;
-          ips.forEach(ip => seenBannedIps.add(ip));
+          const timeKey = (b.banned_at || '').slice(0, 19);
+          if (ips.some(ip => seenBannedKeys.has('ip:' + ip))) return false;
+          if (timeKey && seenBannedKeys.has('t:' + timeKey)) return false;
+          ips.forEach(ip => seenBannedKeys.add('ip:' + ip));
+          if (timeKey) seenBannedKeys.add('t:' + timeKey);
           return true;
         });
 
