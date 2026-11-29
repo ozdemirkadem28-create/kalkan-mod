@@ -277,20 +277,8 @@ app.post('/api/unban-device', requireAdmin, (req, res) => {
 });
 
 const kickOAuthStates = {};
-app.get('/api/kick/connect', (req, res) => {
-  const u = adminTokens[req.query.token];
-  if (!u) return res.status(401).send('Önce yayıncı paneline giriş yapın.');
-  const clientId = (process.env.KICK_CLIENT_ID || '').replace(/[^a-zA-Z0-9]/g, '');
-  if (!clientId) return res.send('<h3>⚠️ KICK_CLIENT_ID tanımlı değil.</h3><a href="/yayinci-paneli">← Panele Dön</a>');
-  const state = crypto.randomBytes(16).toString('hex');
-  const verifier = crypto.randomBytes(32).toString('base64url');
-  const challenge = crypto.createHash('sha256').update(verifier).digest('base64url');
-  kickOAuthStates[state] = { streamerUser: u, verifier };
-  const redirectUri = encodeURIComponent('https://kalkanmod.com');
-  const scopes = encodeURIComponent('user:read channel:read chat:write moderation:ban events:subscribe');
-  const authUrl = 'https://kick.com' + clientId + '&redirect_uri=' + redirectUri + '&scope=' + scopes + '&code_challenge=' + challenge + '&code_challenge_method=S256&state=' + state;
-  res.redirect(302, authUrl);
-});
+app.get('/api/kick/connect', (req, res) => { const u = adminTokens[req.query.token]; if (!u) return res.status(401).send('Giris yapin'); const cid = (process.env.KICK_CLIENT_ID || '').replace(/[^a-zA-Z0-9]/g, ''); const st = crypto.randomBytes(16).toString('hex'); const ver = crypto.randomBytes(32).toString('base64url'); const ch = crypto.createHash('sha256').update(ver).digest('base64url'); kickOAuthStates[st] = { streamerUser: u, verifier: ver }; const url = 'https://id.kick.' + 'com/oauth/authorize?response_type=code&client_id=' + cid + '&redirect_uri=' + encodeURIComponent('https://kalkanmod.' + 'com/api/kick/callback') + '&scope=' + encodeURIComponent('user:read channel:read chat:write moderation:ban events:subscribe') + '&code_challenge=' + ch + '&code_challenge_method=S256&state=' + st; res.redirect(url); });
+
 app.get('/api/kick/callback', async (req, res) => {
   const { code, state } = req.query;
   const st = kickOAuthStates[state];
