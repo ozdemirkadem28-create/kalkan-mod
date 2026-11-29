@@ -280,7 +280,7 @@ const kickOAuthStates = {};
 app.get('/api/kick/connect', (req, res) => {
   const u = adminTokens[req.query.token];
   if (!u) return res.status(401).send('Önce yayıncı paneline giriş yapın.');
-  const clientId = (process.env.KICK_CLIENT_ID || '').trim();
+  const clientId = (process.env.KICK_CLIENT_ID || '').replace(/\s+/g, '');
   if (!clientId) return res.send('<h3>⚠️ Kick Geliştirici Anahtarı (KICK_CLIENT_ID) henüz sunucuya tanımlanmadı.</h3><p>://kick.com üzerinden uygulama oluşturup anahtarları Railway Variables kısmına eklediğinizde tek tıkla bağlantı aktif olacaktır.</p><a href="/yayinci-paneli">← Panele Dön</a>');
   const state = crypto.randomBytes(16).toString('hex');
   const verifier = crypto.randomBytes(32).toString('base64url');
@@ -288,7 +288,7 @@ app.get('/api/kick/connect', (req, res) => {
   kickOAuthStates[state] = { streamerUser: u, verifier };
   const redirectUri = encodeURIComponent('https://kalkanmod.com');
   const scopes = encodeURIComponent('user:read channel:read chat:write moderation:ban events:subscribe'); console.log('OAuth Redirect ClientID:', clientId);
-  res.redirect(`https://kick.com{clientId}&redirect_uri=${redirectUri}&scope=${scopes}&code_challenge=${challenge}&code_challenge_method=S256&state=${state}`);
+  const authUrl = "https://kick.com" + clientId + "&redirect_uri=" + redirectUri + "&scope=" + scopes + "&code_challenge=" + challenge + "&code_challenge_method=S256&state=" + state; res.send("<!DOCTYPE html><html><body style=\"background:#0f172a;color:#38bdf8;font-family:sans-serif;text-align:center;padding:50px;\"><h3>🟢 Kick İzin Ekranına Yönlendiriliyorsunuz...</h3><script>window.location.href=" + JSON.stringify(authUrl) + ";</script></body></html>");
 });
 
 app.get('/api/kick/callback', async (req, res) => {
