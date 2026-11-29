@@ -2,7 +2,7 @@
 <html lang="tr">
 <head>
   <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Kalkan Mod - Yayıncı Kontrol Merkezi</title>
+  <title>Kalkan Mod - Streamer Control Center</title>
   <style>
     body { font-family: 'Segoe UI', sans-serif; background: #0f172a; color: #f8fafc; padding: 20px; max-width: 850px; margin: auto; }
     .card { background: #1e293b; border-radius: 14px; padding: 22px; margin-bottom: 20px; border: 1px solid #334155; }
@@ -12,60 +12,63 @@
     .btn-success { background: #22c55e; color: #052e16; width: 100%; padding: 12px; margin-top: 10px; }
     .btn-ban { background: #ef4444; color: white; padding: 6px 12px; font-size: 0.85rem; }
     .btn-unban { background: #f59e0b; color: #0f172a; padding: 6px 12px; font-size: 0.85rem; }
+    .lang-btn { padding: 6px 12px; font-size: 0.82rem; background: #0f172a; color: #38bdf8; border: 1px solid #334155; border-radius: 18px; }
     table { width: 100%; border-collapse: collapse; margin-top: 12px; }
     th, td { padding: 11px; text-align: left; border-bottom: 1px solid #334155; }
     th { color: #94a3b8; font-size: 0.85rem; }
     .live-dot { display: inline-block; width: 9px; height: 9px; background: #22c55e; border-radius: 50%; margin-right: 6px; animation: pulse 1.5s infinite; }
     @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.3; } }
-    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; }
-    @media(max-width:650px){ .grid-2 { grid-template-columns: 1fr; } }
   </style>
 </head>
 <body>
   <div id="authBox" class="card" style="max-width:420px; margin: 50px auto;">
-    <h2 style="color:#38bdf8; margin-top:0;">🔐 Yayıncı Paneli Girişi</h2>
-    <label>Yayıncı Kanal Adı:</label>
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+      <h2 id="tAuthTitle" style="color:#38bdf8; margin:0;">🔐 Yayıncı Paneli Girişi</h2>
+      <button class="lang-btn" onclick="toggleLang()" id="langBtn1">🇬🇧 EN</button>
+    </div>
+    <label id="tUserLbl">Yayıncı Kanal Adı:</label>
     <input type="text" id="username" placeholder="Örn: TestYayinci">
-    <label>Panel Şifresi (En az 4 hane):</label>
+    <label id="tPassLbl">Panel Şifresi (En az 4 hane):</label>
     <input type="password" id="password" placeholder="••••••">
-    <button class="btn-primary" onclick="auth('login')">Giriş Yap</button>
-    <button class="btn-success" onclick="auth('register')">Yeni Yayıncı Kaydı Oluştur</button>
+    <button id="tLoginBtn" class="btn-primary" onclick="auth('login')">Giriş Yap</button>
+    <button id="tRegBtn" class="btn-success" onclick="auth('register')">Yeni Yayıncı Kaydı Oluştur</button>
     <p id="authMsg" style="color:#fca5a5; font-weight:bold; margin-top:12px;"></p>
   </div>
 
   <div id="dashboardBox" style="display:none;">
     <div class="card" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
       <div>
-        <h2 style="margin:0; color:#38bdf8;">🛡️ <span id="titleUser"></span> - Kontrol Merkezi</h2>
-        <span style="font-size:0.8rem; color:#94a3b8;"><span class="live-dot"></span>Canlı İzleme & Moderatör Senkronizasyonu Aktif</span>
+        <h2 style="margin:0; color:#38bdf8;">🛡️ <span id="titleUser"></span> - <span id="tDashSub">Kontrol Merkezi</span></h2>
+        <span style="font-size:0.8rem; color:#94a3b8;"><span class="live-dot"></span><span id="tLiveTxt">Canlı İzleme & Moderatör Senkronizasyonu Aktif</span></span>
       </div>
-      <div>
-        <button onclick="copyShareLink()" style="background:#38bdf8; color:#0f172a; margin-right:8px;">📋 İzleyici Linkini Kopyala</button>
+      <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center;">
+        <button class="lang-btn" onclick="toggleLang()" id="langBtn2">🇬🇧 EN</button>
+        <button id="tCopyBtn" onclick="copyShareLink()" style="background:#38bdf8; color:#0f172a;">📋 İzleyici Linkini Kopyala</button>
         <button id="shieldBtn" onclick="toggleShield()"></button>
-        <button onclick="logout()" style="background:#475569; color:white; margin-left:8px;">Çıkış</button>
+        <button id="tLogoutBtn" onclick="logout()" style="background:#475569; color:white;">Çıkış</button>
       </div>
     </div>
 
     <div class="card">
-      <h3 style="margin-top:0; color:#4ade80;">✅ Doğrulanmış Aktif İzleyiciler (<span id="vCount">0</span>)</h3>
-      <table><thead><tr><th>Kullanıcı</th><th>Cihaz ID</th><th>İşlem</th></tr></thead><tbody id="viewerList"></tbody></table>
+      <h3 style="margin-top:0; color:#4ade80;">✅ <span id="tActiveHdr">Doğrulanmış Aktif İzleyiciler</span> (<span id="vCount">0</span>)</h3>
+      <table><thead><tr><th id="thUser">Kullanıcı</th><th id="thDev1">Cihaz ID</th><th id="thAct1">İşlem</th></tr></thead><tbody id="viewerList"></tbody></table>
     </div>
 
     <div class="card">
-      <h3 style="margin-top:0; color:#f87171;">⛔ Banlı Cihazlar (<span id="bCount">0</span>)</h3>
-      <table><thead><tr><th>Cihaz ID</th><th>Tarih</th><th>İşlem</th></tr></thead><tbody id="bannedList"></tbody></table>
+      <h3 style="margin-top:0; color:#f87171;">⛔ <span id="tBannedHdr">Banlı Cihazlar</span> (<span id="bCount">0</span>)</h3>
+      <table><thead><tr><th id="thDev2">Cihaz ID</th><th id="thDate">Tarih</th><th id="thAct2">İşlem</th></tr></thead><tbody id="bannedList"></tbody></table>
     </div>
 
     <div class="card">
       <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:12px;">
-        <h3 style="margin:0; color:#38bdf8;">⚡ Tek Tıkla Kick Kanal Bağlantısı</h3>
+        <h3 id="tKickHdr" style="margin:0; color:#38bdf8;">⚡ Tek Tıkla Kick Kanal Bağlantısı</h3>
         <span id="kickStatusBadge" style="padding:4px 12px; border-radius:20px; font-size:0.8rem; font-weight:bold; background:#334155; color:#94a3b8;">⏳ Bağlantı Bekleniyor</span>
       </div>
-      <p style="font-size:0.9rem; color:#cbd5e1; margin-top:0;">Kick hesabınızı tek tıkla bağladığınızda sohbet koruması ve moderatör ban senkronizasyonu otomatik aktifleşir.</p>
-      <button onclick="connectKick()" style="background:#53fc18; color:#052e16; font-size:1rem; padding:12px 20px; width:100%; margin-bottom:14px;">🟢 Kick Hesabını Tek Tıkla Bağla</button>
+      <p id="tKickDesc" style="font-size:0.9rem; color:#cbd5e1; margin-top:0;">Kick hesabınızı tek tıkla bağladığınızda sohbet koruması ve moderatör ban senkronizasyonu otomatik aktifleşir.</p>
+      <button id="tKickBtn" onclick="connectKick()" style="background:#53fc18; color:#052e16; font-size:1rem; padding:12px 20px; width:100%; margin-bottom:14px;">🟢 Kick Hesabını Tek Tıkla Bağla</button>
       <label style="display:flex; align-items:center; gap:8px; cursor:pointer;">
         <input type="checkbox" id="autoBanCheck" onchange="saveAutoBan()" style="width:auto; margin:0;" checked>
-        <span>🤖 <b>Otomatik Moderatör Senkronizasyonu:</b> Kick moderatörlerinin banladığı kişilerin cihazlarını otomatik mühürle</span>
+        <span id="tAutoBanLbl">🤖 <b>Otomatik Moderatör Senkronizasyonu:</b> Kick moderatörlerinin banladığı kişilerin cihazlarını otomatik mühürle</span>
       </label>
       <p id="settingsMsg" style="color:#4ade80; font-weight:bold; margin-top:10px; margin-bottom:0;"></p>
     </div>
@@ -73,31 +76,60 @@
 
   <script>
     let token = localStorage.getItem('kalkan_token');
-    let currentShield = 1;
-    let pollTimer = null;
-    let settingsLoaded = false;
+    let currentShield = 1, pollTimer = null, settingsLoaded = false, kickConnectedId = '';
+    let lang = localStorage.getItem('kalkan_lang') || (navigator.language.startsWith('tr') ? 'tr' : 'en');
 
+    const dict = {
+      tr: { btn:'🇬🇧 EN', aTitle:'🔐 Yayıncı Paneli Girişi', uLbl:'Yayıncı Kanal Adı:', pLbl:'Panel Şifresi (En az 4 hane):', lBtn:'Giriş Yap', rBtn:'Yeni Yayıncı Kaydı Oluştur', dSub:'Kontrol Merkezi', live:'Canlı İzleme & Moderatör Senkronizasyonu Aktif', copy:'📋 İzleyici Linkini Kopyala', out:'Çıkış', shOn:'🟢 Kalkan: AÇIK', shOff:'⚪ Kalkan: KAPALI', actH:'Doğrulanmış Aktif İzleyiciler', banH:'Banlı Cihazlar', thU:'Kullanıcı', thD:'Cihaz ID', thA:'İşlem', thDt:'Tarih', banB:'Banla', unbanB:'Banı Kaldır', noAct:'Henüz doğrulanmış aktif izleyici yok.', noBan:'Banlı cihaz bulunmuyor.', kHdr:'⚡ Tek Tıkla Kick Kanal Bağlantısı', kWait:'⏳ Bağlantı Bekleniyor', kOk:'✅ Kick Bağlı (ID: ', kDesc:'Kick hesabınızı tek tıkla bağladığınızda sohbet koruması ve moderatör ban senkronizasyonu otomatik aktifleşir.', kBtn:'🟢 Kick Hesabını Tek Tıkla Bağla', autoL:'🤖 <b>Otomatik Moderatör Senkronizasyonu:</b> Kick moderatörlerinin banladığı kişilerin cihazlarını otomatik mühürle', copied:'✅ İzleyici doğrulama linki kopyalandı:\n', saved:'✅ Ayarlar kaydedildi!' },
+      en: { btn:'🇹🇷 TR', aTitle:'🔐 Streamer Panel Login', uLbl:'Streamer Channel Name:', pLbl:'Panel Password (Min 4 chars):', lBtn:'Log In', rBtn:'Create Streamer Account', dSub:'Control Center', live:'Live Monitoring & Moderator Sync Active', copy:'📋 Copy Viewer Link', out:'Logout', shOn:'🟢 Shield: ON', shOff:'⚪ Shield: OFF', actH:'Verified Active Viewers', banH:'Banned Devices', thU:'Username', thD:'Device ID', thA:'Action', thDt:'Date', banB:'Ban', unbanB:'Unban', noAct:'No verified active viewers yet.', noBan:'No banned devices.', kHdr:'⚡ One-Click Kick Channel Connect', kWait:'⏳ Waiting for Connection', kOk:'✅ Kick Connected (ID: ', kDesc:'Connect your Kick account in one click to automatically enable chat shield and moderator ban sync.', kBtn:'🟢 Connect Kick Account in One Click', autoL:'🤖 <b>Auto Moderator Sync:</b> Automatically seal hardware of users banned by Kick moderators', copied:'✅ Viewer verification link copied:\n', saved:'✅ Settings saved!' }
+    };
+
+    function applyLang() {
+      const t = dict[lang];
+      document.getElementById('langBtn1').textContent = t.btn;
+      document.getElementById('langBtn2').textContent = t.btn;
+      document.getElementById('tAuthTitle').textContent = t.aTitle;
+      document.getElementById('tUserLbl').textContent = t.uLbl;
+      document.getElementById('tPassLbl').textContent = t.pLbl;
+      document.getElementById('tLoginBtn').textContent = t.lBtn;
+      document.getElementById('tRegBtn').textContent = t.rBtn;
+      document.getElementById('tDashSub').textContent = t.dSub;
+      document.getElementById('tLiveTxt').textContent = t.live;
+      document.getElementById('tCopyBtn').textContent = t.copy;
+      document.getElementById('tLogoutBtn').textContent = t.out;
+      document.getElementById('tActiveHdr').textContent = t.actH;
+      document.getElementById('tBannedHdr').textContent = t.banH;
+      document.getElementById('thUser').textContent = t.thU;
+      document.getElementById('thDev1').textContent = t.thD;
+      document.getElementById('thAct1').textContent = t.thA;
+      document.getElementById('thDev2').textContent = t.thD;
+      document.getElementById('thDate').textContent = t.thDt;
+      document.getElementById('thAct2').textContent = t.thA;
+      document.getElementById('tKickHdr').textContent = t.kHdr;
+      document.getElementById('tKickDesc').textContent = t.kDesc;
+      document.getElementById('tKickBtn').textContent = t.kBtn;
+      document.getElementById('tAutoBanLbl').innerHTML = t.autoL;
+      const kb = document.getElementById('kickStatusBadge');
+      kb.textContent = kickConnectedId ? (t.kOk + kickConnectedId + ')') : t.kWait;
+      if (token) refreshData();
+    }
+    function toggleLang() { lang = lang === 'tr' ? 'en' : 'tr'; localStorage.setItem('kalkan_lang', lang); applyLang(); }
+    applyLang();
     if (token) showDashboard();
 
     async function auth(mode) {
       const username = document.getElementById('username').value.trim();
       const password = document.getElementById('password').value.trim();
-      const r = await fetch('/api/admin/' + mode, {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ username, password })
-      });
+      const r = await fetch('/api/admin/' + mode, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username, password }) });
       const d = await r.json();
       if (!d.success) return document.getElementById('authMsg').textContent = d.message;
-      token = d.token;
-      localStorage.setItem('kalkan_token', token);
-      localStorage.setItem('kalkan_user', d.username);
-      showDashboard();
+      token = d.token; localStorage.setItem('kalkan_token', token); localStorage.setItem('kalkan_user', d.username); showDashboard();
     }
 
     function showDashboard() {
       document.getElementById('authBox').style.display = 'none';
       document.getElementById('dashboardBox').style.display = 'block';
-      document.getElementById('titleUser').textContent = localStorage.getItem('kalkan_user') || 'Yayıncı';
+      document.getElementById('titleUser').textContent = localStorage.getItem('kalkan_user') || 'Streamer';
       refreshData();
       if (pollTimer) clearInterval(pollTimer);
       pollTimer = setInterval(refreshData, 2000);
@@ -105,18 +137,21 @@
 
     async function refreshData() {
       if (!token) return;
+      const t = dict[lang];
       try {
         const r = await fetch('/api/admin/dashboard?t=' + Date.now(), { headers: { 'Authorization': token }, cache: 'no-store' });
         if (r.status === 401) return logout();
         const d = await r.json();
         currentShield = d.shieldActive;
         const sb = document.getElementById('shieldBtn');
-        sb.textContent = currentShield ? '🟢 Kalkan: AÇIK' : '⚪ Kalkan: KAPALI';
+        sb.textContent = currentShield ? t.shOn : t.shOff;
         sb.style.background = currentShield ? '#22c55e' : '#64748b';
         sb.style.color = currentShield ? '#052e16' : 'white';
 
         if (!settingsLoaded) {
-          const kb = document.getElementById('kickStatusBadge'); if (d.kickBroadcasterId) { kb.textContent = '✅ Kick Bağlı (ID: ' + d.kickBroadcasterId + ')'; kb.style.background = '#064e3b'; kb.style.color = '#6ee7b7'; }
+          kickConnectedId = d.kickBroadcasterId || '';
+          const kb = document.getElementById('kickStatusBadge');
+          if (kickConnectedId) { kb.textContent = t.kOk + kickConnectedId + ')'; kb.style.background = '#064e3b'; kb.style.color = '#6ee7b7'; }
           document.getElementById('autoBanCheck').checked = d.autoBanActive === 1;
           settingsLoaded = true;
         }
@@ -132,8 +167,8 @@
 
         document.getElementById('vCount').textContent = activeViewers.length;
         document.getElementById('viewerList').innerHTML = activeViewers.map(v =>
-          `<tr><td><b>${v.viewer_username}</b></td><td style="font-family:monospace;font-size:0.85rem;color:#94a3b8;">${v.credential_id.slice(0,18)}...</td><td><button class="btn-ban" onclick="banDevice('${v.credential_id}')">Banla</button></td></tr>`
-        ).join('') || '<tr><td colspan="3" style="color:#64748b;">Henüz doğrulanmış aktif izleyici yok.</td></tr>';
+          `<tr><td><b>${v.viewer_username}</b></td><td style="font-family:monospace;font-size:0.85rem;color:#94a3b8;">${v.credential_id.slice(0,18)}...</td><td><button class="btn-ban" onclick="banDevice('${v.credential_id}')">${t.banB}</button></td></tr>`
+        ).join('') || `<tr><td colspan="3" style="color:#64748b;">${t.noAct}</td></tr>`;
 
         const seenBannedIps = new Set();
         const uniqueBanned = d.banned.filter(b => {
@@ -145,8 +180,8 @@
 
         document.getElementById('bCount').textContent = uniqueBanned.length;
         document.getElementById('bannedList').innerHTML = uniqueBanned.map(b =>
-          `<tr><td style="font-family:monospace;font-size:0.85rem;color:#fca5a5;">${b.credential_id.slice(0,18)}...</td><td style="font-size:0.85rem;color:#94a3b8;">${b.banned_at || '-'}</td><td><button class="btn-unban" onclick="unbanDevice('${b.credential_id}')">Banı Kaldır</button></td></tr>`
-        ).join('') || '<tr><td colspan="3" style="color:#64748b;">Banlı cihaz bulunmuyor.</td></tr>';
+          `<tr><td style="font-family:monospace;font-size:0.85rem;color:#fca5a5;">${b.credential_id.slice(0,18)}...</td><td style="font-size:0.85rem;color:#94a3b8;">${b.banned_at || '-'}</td><td><button class="btn-unban" onclick="unbanDevice('${b.credential_id}')">${t.unbanB}</button></td></tr>`
+        ).join('') || `<tr><td colspan="3" style="color:#64748b;">${t.noBan}</td></tr>`;
       } catch (e) {}
     }
 
@@ -154,35 +189,17 @@
       const u = localStorage.getItem('kalkan_user') || '';
       const link = location.origin + '/?kanal=' + encodeURIComponent(u);
       navigator.clipboard.writeText(link);
-      alert('✅ İzleyici doğrulama linki kopyalandı:\n' + link);
+      alert(dict[lang].copied + link);
     }
-
-    function connectKick() { location.href = '/api/kick/connect?token=' + encodeURIComponent(token); } async function saveAutoBan() {
-      await fetch('/api/admin/settings', {
-        method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': token },
-        body: JSON.stringify({
-          kickBroadcasterId: '',
-          kickAccessToken: '',
-          bannedWords: '',
-          autoBanActive: document.getElementById('autoBanCheck').checked
-        })
-      });
-      document.getElementById('settingsMsg').textContent = '✅ Ayarlar kalıcı olarak kaydedildi!';
+    function connectKick() { location.href = '/api/kick/connect?token=' + encodeURIComponent(token); }
+    async function saveAutoBan() {
+      await fetch('/api/admin/settings', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': token }, body: JSON.stringify({ kickBroadcasterId: '', kickAccessToken: '', bannedWords: '', autoBanActive: document.getElementById('autoBanCheck').checked }) });
+      document.getElementById('settingsMsg').textContent = dict[lang].saved;
       setTimeout(() => document.getElementById('settingsMsg').textContent = '', 3000);
     }
-
-    async function toggleShield() {
-      await fetch('/api/admin/toggle-shield', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': token }, body: JSON.stringify({ active: currentShield ? 0 : 1 }) });
-      refreshData();
-    }
-    async function banDevice(credentialId) {
-      await fetch('/api/ban-device', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': token }, body: JSON.stringify({ credentialId }) });
-      refreshData();
-    }
-    async function unbanDevice(credentialId) {
-      await fetch('/api/unban-device', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': token }, body: JSON.stringify({ credentialId }) });
-      refreshData();
-    }
+    async function toggleShield() { await fetch('/api/admin/toggle-shield', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': token }, body: JSON.stringify({ active: currentShield ? 0 : 1 }) }); refreshData(); }
+    async function banDevice(credentialId) { await fetch('/api/ban-device', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': token }, body: JSON.stringify({ credentialId }) }); refreshData(); }
+    async function unbanDevice(credentialId) { await fetch('/api/unban-device', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': token }, body: JSON.stringify({ credentialId }) }); refreshData(); }
     function logout() { if (pollTimer) clearInterval(pollTimer); localStorage.removeItem('kalkan_token'); location.reload(); }
   </script>
 </body>

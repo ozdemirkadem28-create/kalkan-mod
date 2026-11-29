@@ -104,82 +104,36 @@ async function getOrCreateDeviceId(userLabel) {
   }
 }`;
 app.get('/', (req, res) => {
-  res.send(`<!DOCTYPE html><html lang="tr"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>Kalkan Mod - Yayın Güvenlik Doğrulaması</title>
-  <style>body{font-family:'Segoe UI',sans-serif;background:#0f172a;color:#f8fafc;padding:20px;display:flex;justify-content:center;align-items:center;min-height:90vh;margin:0}.card{background:#1e293b;border-radius:16px;padding:28px;max-width:440px;width:100%;border:1px solid #334155;box-shadow:0 10px 30px rgba(0,0,0,0.4)}input{width:100%;padding:12px;border-radius:8px;border:1px solid #475569;background:#0f172a;color:white;margin:6px 0 16px 0;box-sizing:border-box;font-size:1rem}button{width:100%;padding:14px;border:none;border-radius:8px;font-weight:bold;cursor:pointer;font-size:1rem;transition:0.2s}.btn-mobile{background:#22c55e;color:#052e16}.btn-qr{background:#3b82f6;color:white}.status-box{padding:15px;border-radius:8px;margin-top:15px;font-weight:bold;display:none;line-height:1.4}.success{background:#064e3b;color:#6ee7b7;border:1px solid #059669}.error{background:#7f1d1d;color:#fca5a5;border:1px solid #dc2626}#qrContainer{text-align:center;background:white;padding:15px;border-radius:12px;display:none;margin-top:15px;color:#0f172a}.badge{display:inline-block;padding:4px 12px;border-radius:20px;font-size:0.75rem;background:#334155;color:#38bdf8;margin-bottom:12px}</style></head>
-  <body><div class="card"><span id="deviceBadge" class="badge">Cihaz Algılanıyor...</span><h2 style="color:#38bdf8;margin:0 0 15px 0;">🛡️ Yayın Güvenlik Doğrulaması</h2>
-  <label>Yayıncı Kanal Adı:</label><input type="text" id="streamerName" placeholder="Örn: YayıncıAdı">
-  <label>Kick Kullanıcı Adın:</label><input type="text" id="viewerName" placeholder="Kullanıcı adınızı girin">
+  res.send(`<!DOCTYPE html><html lang="tr"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>Kalkan Mod - Stream Security Verification</title>
+  <style>body{font-family:'Segoe UI',sans-serif;background:#0f172a;color:#f8fafc;padding:20px;display:flex;justify-content:center;align-items:center;min-height:90vh;margin:0}.card{background:#1e293b;border-radius:16px;padding:28px;max-width:440px;width:100%;border:1px solid #334155;box-shadow:0 10px 30px rgba(0,0,0,0.4)}input{width:100%;padding:12px;border-radius:8px;border:1px solid #475569;background:#0f172a;color:white;margin:6px 0 16px 0;box-sizing:border-box;font-size:1rem}button{width:100%;padding:14px;border:none;border-radius:8px;font-weight:bold;cursor:pointer;font-size:1rem;transition:0.2s}.btn-mobile{background:#22c55e;color:#052e16}.btn-qr{background:#3b82f6;color:white}.status-box{padding:15px;border-radius:8px;margin-top:15px;font-weight:bold;display:none;line-height:1.4}.success{background:#064e3b;color:#6ee7b7;border:1px solid #059669}.error{background:#7f1d1d;color:#fca5a5;border:1px solid #dc2626}#qrContainer{text-align:center;background:white;padding:15px;border-radius:12px;display:none;margin-top:15px;color:#0f172a}.badge{display:inline-block;padding:4px 12px;border-radius:20px;font-size:0.75rem;background:#334155;color:#38bdf8}.lang-btn{width:auto;padding:4px 10px;font-size:0.78rem;background:#0f172a;color:#38bdf8;border:1px solid #334155;border-radius:16px;cursor:pointer}</style></head>
+  <body><div class="card"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;"><span id="deviceBadge" class="badge">...</span><button class="lang-btn" onclick="toggleLang()" id="langToggle">🇬🇧 EN</button></div>
+  <h2 id="tTitle" style="color:#38bdf8;margin:0 0 15px 0;">🛡️ Yayın Güvenlik Doğrulaması</h2>
+  <label id="tStreamerLbl">Yayıncı Kanal Adı:</label><input type="text" id="streamerName" placeholder="Örn: YayıncıAdı">
+  <label id="tViewerLbl">Kick Kullanıcı Adın:</label><input type="text" id="viewerName" placeholder="Kullanıcı adınızı girin">
   <button id="mobileBtn" class="btn-mobile" style="display:none;" onclick="verifyDirect()">👆 Cihazı Doğrula ve Giriş Yap</button>
   <button id="pcBtn" class="btn-qr" style="display:none;" onclick="startQrLogin()">📱 Telefonla QR Kod Okutarak Doğrula</button>
-  <div id="qrContainer"><p style="font-weight:bold;margin:0 0 10px 0;">Telefon kamerasıyla okutun:</p><img id="qrImage" style="width:200px;height:200px;"/><p style="font-size:0.85rem;color:#475569;margin-bottom:0;">⏳ Telefondan cihaz onayı bekleniyor...</p></div>
+  <div id="qrContainer"><p id="tQrScan" style="font-weight:bold;margin:0 0 10px 0;">Telefon kamerasıyla okutun:</p><img id="qrImage" style="width:200px;height:200px;"/><p id="tQrWait" style="font-size:0.85rem;color:#475569;margin-bottom:0;">⏳ Telefondan cihaz onayı bekleniyor...</p></div>
   <div id="resultBox" class="status-box"></div>
-  <p style="font-size:0.75rem;color:#64748b;text-align:center;margin-top:16px;margin-bottom:0;">🔒 Biyometrik verileriniz cihazınızdan dışarı çıkmaz.</p>
-  <div style="text-align:center;margin-top:14px;padding-top:12px;border-top:1px solid #334155;"><a href="/yayinci-paneli" style="color:#38bdf8;text-decoration:none;font-size:0.85rem;font-weight:600;">🛡️ Yayıncı Kontrol Paneli Girişi →</a></div></div>
+  <p id="tPrivacy" style="font-size:0.75rem;color:#64748b;text-align:center;margin-top:16px;margin-bottom:0;">🔒 Biyometrik verileriniz cihazınızdan dışarı çıkmaz.</p>
+  <div style="text-align:center;margin-top:14px;padding-top:12px;border-top:1px solid #334155;"><a id="tAdminLink" href="/yayinci-paneli" style="color:#38bdf8;text-decoration:none;font-size:0.85rem;font-weight:600;">🛡️ Yayıncı Kontrol Paneli Girişi →</a></div></div>
   <script>${webauthnHelper}
   const urlP=new URLSearchParams(location.search);
   if(urlP.get('kanal')){const sn=document.getElementById('streamerName');sn.value=urlP.get('kanal');sn.readOnly=true;sn.style.opacity='0.75';sn.style.cursor='not-allowed';sn.style.borderColor='#38bdf8';}
   const isMobile=/Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
-  document.getElementById('deviceBadge').innerText=isMobile?'📱 Mobil Cihaz':'💻 Bilgisayar (PC)';
   document.getElementById(isMobile?'mobileBtn':'pcBtn').style.display='block';
-  let timer=null, liveWatch=null;
-
-  function startLiveWatch(s, cid) {
-    if (liveWatch) clearInterval(liveWatch);
-    liveWatch = setInterval(async () => {
-      try {
-        const r = await fetch('/api/check-live-status', {
-          method: 'POST', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ streamerUsername: s, credentialId: cid })
-        });
-        const d = await r.json();
-        if (d.banned) {
-          clearInterval(liveWatch);
-          const rb = document.getElementById('resultBox');
-          rb.style.display = 'block';
-          rb.className = 'status-box error';
-          rb.textContent = d.message;
-        }
-      } catch (e) {}
-    }, 2000);
-  }
-
-  async function verifyDirect(){
-    const s=document.getElementById('streamerName').value.trim(),v=document.getElementById('viewerName').value.trim(),rb=document.getElementById('resultBox');
-    if(!s||!v)return alert('Lütfen yayıncı ve kullanıcı adını girin.');
-    try{
-      const credId=await getOrCreateDeviceId(v);
-      const r=await fetch('/api/verify-direct',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({streamerUsername:s,viewerUsername:v,credentialId:credId})});
-      const d=await r.json();
-      rb.style.display='block';
-      rb.className=d.success?'status-box success':'status-box error';
-      rb.textContent=d.message;
-      if(d.success) startLiveWatch(s, credId);
-    }catch(e){rb.style.display='block';rb.className='status-box error';rb.textContent='❌ Doğrulama hatası: '+e.message;}
-  }
-
-  async function startQrLogin(){
-    const s=document.getElementById('streamerName').value.trim(),v=document.getElementById('viewerName').value.trim();
-    if(!s||!v)return alert('Lütfen yayıncı ve kullanıcı adını girin.');
-    document.getElementById('resultBox').style.display='none';
-    const r=await fetch('/api/create-qr-session',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({streamerUsername:s,viewerUsername:v})});
-    const d=await r.json();
-    document.getElementById('qrImage').src=d.qrDataUrl;
-    document.getElementById('qrContainer').style.display='block';
-    if(timer)clearInterval(timer);
-    timer=setInterval(async()=>{
-      const c=await fetch('/api/check-qr-session/'+d.sessionId);
-      const st=await c.json();
-      if(st.status==='APPROVED'||st.status==='BANNED'){
-        clearInterval(timer);
-        document.getElementById('qrContainer').style.display='none';
-        const rb=document.getElementById('resultBox');
-        rb.style.display='block';
-        rb.className=st.status==='APPROVED'?'status-box success':'status-box error';
-        rb.textContent=st.message;
-        if(st.status==='APPROVED'&&st.credentialId) startLiveWatch(s, st.credentialId);
-      }
-    },2000);
-  }
+  let lang=localStorage.getItem('kalkan_lang')||(navigator.language.startsWith('tr')?'tr':'en');
+  const i18n={
+    tr:{btn:'🇬🇧 EN',devM:'📱 Mobil Cihaz',devP:'💻 Bilgisayar (PC)',title:'🛡️ Yayın Güvenlik Doğrulaması',sLbl:'Yayıncı Kanal Adı:',sPh:'Örn: YayıncıAdı',vLbl:'Kick Kullanıcı Adın:',vPh:'Kullanıcı adınızı girin',mBtn:'👆 Cihazı Doğrula ve Giriş Yap',pBtn:'📱 Telefonla QR Kod Okutarak Doğrula',qrS:'Telefon kamerasıyla okutun:',qrW:'⏳ Telefondan cihaz onayı bekleniyor...',priv:'🔒 Biyometrik verileriniz cihazınızdan dışarı çıkmaz.',adm:'🛡️ Yayıncı Kontrol Paneli Girişi →',fill:'Lütfen yayıncı ve kullanıcı adını girin.',ok:'✅ Doğrulama Başarılı! Artık Kick yayın sohbetine yazabilirsiniz.',ban:'⛔ ERİŞİM REDDEDİLDİ! Cihazınız veya ağınız bu yayıncı tarafından banlanmıştır.'},
+    en:{btn:'🇹🇷 TR',devM:'📱 Mobile Device',devP:'💻 Desktop (PC)',title:'🛡️ Stream Security Verification',sLbl:'Streamer Channel Name:',sPh:'e.g. StreamerName',vLbl:'Your Kick Username:',vPh:'Enter your username',mBtn:'👆 Verify Device & Enter Chat',pBtn:'📱 Scan QR Code with Phone to Verify',qrS:'Scan with your phone camera:',qrW:'⏳ Waiting for phone device approval...',priv:'🔒 Your biometric data never leaves your device.',adm:'🛡️ Streamer Control Panel Login →',fill:'Please enter both streamer and viewer usernames.',ok:'✅ Verification Successful! You can now chat on Kick.',ban:'⛔ ACCESS DENIED! Your device or network is banned by this streamer.'}
+  };
+  function trMsg(m){if(lang==='tr')return m;if(m.includes('ERİŞİM REDDEDİLDİ'))return i18n.en.ban;if(m.includes('Doğrulama Başarılı'))return i18n.en.ok;return m;}
+  function applyLang(){const t=i18n[lang];document.getElementById('langToggle').innerText=t.btn;document.getElementById('deviceBadge').innerText=isMobile?t.devM:t.devP;document.getElementById('tTitle').innerText=t.title;document.getElementById('tStreamerLbl').innerText=t.sLbl;if(!urlP.get('kanal'))document.getElementById('streamerName').placeholder=t.sPh;document.getElementById('tViewerLbl').innerText=t.vLbl;document.getElementById('viewerName').placeholder=t.vPh;document.getElementById('mobileBtn').innerText=t.mBtn;document.getElementById('pcBtn').innerText=t.pBtn;document.getElementById('tQrScan').innerText=t.qrS;document.getElementById('tQrWait').innerText=t.qrW;document.getElementById('tPrivacy').innerText=t.priv;document.getElementById('tAdminLink').innerText=t.adm;}
+  function toggleLang(){lang=lang==='tr'?'en':'tr';localStorage.setItem('kalkan_lang',lang);applyLang();}
+  applyLang();
+  let timer=null,liveWatch=null;
+  function startLiveWatch(s,cid){if(liveWatch)clearInterval(liveWatch);liveWatch=setInterval(async()=>{try{const r=await fetch('/api/check-live-status',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({streamerUsername:s,credentialId:cid})});const d=await r.json();if(d.banned){clearInterval(liveWatch);const rb=document.getElementById('resultBox');rb.style.display='block';rb.className='status-box error';rb.textContent=trMsg(d.message);}}catch(e){}},2000);}
+  async function verifyDirect(){const s=document.getElementById('streamerName').value.trim(),v=document.getElementById('viewerName').value.trim(),rb=document.getElementById('resultBox');if(!s||!v)return alert(i18n[lang].fill);try{const credId=await getOrCreateDeviceId(v);const r=await fetch('/api/verify-direct',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({streamerUsername:s,viewerUsername:v,credentialId:credId})});const d=await r.json();rb.style.display='block';rb.className=d.success?'status-box success':'status-box error';rb.textContent=trMsg(d.message);if(d.success)startLiveWatch(s,credId);}catch(e){rb.style.display='block';rb.className='status-box error';rb.textContent='❌ Error: '+e.message;}}
+  async function startQrLogin(){const s=document.getElementById('streamerName').value.trim(),v=document.getElementById('viewerName').value.trim();if(!s||!v)return alert(i18n[lang].fill);document.getElementById('resultBox').style.display='none';const r=await fetch('/api/create-qr-session',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({streamerUsername:s,viewerUsername:v})});const d=await r.json();document.getElementById('qrImage').src=d.qrDataUrl;document.getElementById('qrContainer').style.display='block';if(timer)clearInterval(timer);timer=setInterval(async()=>{const c=await fetch('/api/check-qr-session/'+d.sessionId);const st=await c.json();if(st.status==='APPROVED'||st.status==='BANNED'){clearInterval(timer);document.getElementById('qrContainer').style.display='none';const rb=document.getElementById('resultBox');rb.style.display='block';rb.className=st.status==='APPROVED'?'status-box success':'status-box error';rb.textContent=trMsg(st.message);if(st.status==='APPROVED'&&st.credentialId)startLiveWatch(s,st.credentialId);}},2000);}
   </script></body></html>`);
 });
 app.get('/yayinci-paneli', (req, res) => res.sendFile(__dirname + '/panel.html'));
