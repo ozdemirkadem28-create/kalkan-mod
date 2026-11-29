@@ -57,22 +57,16 @@
     </div>
 
     <div class="card">
-      <h3 style="margin-top:0; color:#38bdf8;">⚙️ Otomatik Koruma & Kick API Bağlantı Ayarları</h3>
-      <div class="grid-2">
-        <div>
-          <label>Kick Yayıncı ID (Broadcaster ID):</label>
-          <input type="text" id="kickId" placeholder="Kick API açıldığında girilecek">
-        </div>
-        <div>
-          <label>Kick API Erişim Anahtarı (Access Token):</label>
-          <input type="password" id="kickToken" placeholder="Değiştirmek için yeni token girin">
-        </div>
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:12px;">
+        <h3 style="margin:0; color:#38bdf8;">⚡ Tek Tıkla Kick Kanal Bağlantısı</h3>
+        <span id="kickStatusBadge" style="padding:4px 12px; border-radius:20px; font-size:0.8rem; font-weight:bold; background:#334155; color:#94a3b8;">⏳ Bağlantı Bekleniyor</span>
       </div>
-      <label style="display:flex; align-items:center; gap:8px; cursor:pointer; margin-bottom:14px;">
-        <input type="checkbox" id="autoBanCheck" style="width:auto; margin:0;" checked>
-        <span>🤖 <b>Otomatik Ban Motoru:</b> Kick moderatörlerinin banladığı kişilerin cihazlarını otomatik mühürle ve klon hesapları engelle</span>
+      <p style="font-size:0.9rem; color:#cbd5e1; margin-top:0;">Kick hesabınızı tek tıkla bağladığınızda sohbet koruması ve moderatör ban senkronizasyonu otomatik aktifleşir.</p>
+      <button onclick="connectKick()" style="background:#53fc18; color:#052e16; font-size:1rem; padding:12px 20px; width:100%; margin-bottom:14px;">🟢 Kick Hesabını Tek Tıkla Bağla</button>
+      <label style="display:flex; align-items:center; gap:8px; cursor:pointer;">
+        <input type="checkbox" id="autoBanCheck" onchange="saveAutoBan()" style="width:auto; margin:0;" checked>
+        <span>🤖 <b>Otomatik Moderatör Senkronizasyonu:</b> Kick moderatörlerinin banladığı kişilerin cihazlarını otomatik mühürle</span>
       </label>
-      <button onclick="saveSettings()" style="background:#38bdf8; color:#0f172a;">💾 Ayarları Kaydet</button>
       <p id="settingsMsg" style="color:#4ade80; font-weight:bold; margin-top:10px; margin-bottom:0;"></p>
     </div>
   </div>
@@ -122,7 +116,7 @@
         sb.style.color = currentShield ? '#052e16' : 'white';
 
         if (!settingsLoaded) {
-          document.getElementById('kickId').value = d.kickBroadcasterId || '';
+          const kb = document.getElementById('kickStatusBadge'); if (d.kickBroadcasterId) { kb.textContent = '✅ Kick Bağlı (ID: ' + d.kickBroadcasterId + ')'; kb.style.background = '#064e3b'; kb.style.color = '#6ee7b7'; }
           document.getElementById('autoBanCheck').checked = d.autoBanActive === 1;
           settingsLoaded = true;
         }
@@ -163,12 +157,12 @@
       alert('✅ İzleyici doğrulama linki kopyalandı:\n' + link);
     }
 
-    async function saveSettings() {
+    function connectKick() { location.href = '/api/kick/connect?token=' + encodeURIComponent(token); } async function saveAutoBan() {
       await fetch('/api/admin/settings', {
         method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': token },
         body: JSON.stringify({
-          kickBroadcasterId: document.getElementById('kickId').value,
-          kickAccessToken: document.getElementById('kickToken').value,
+          kickBroadcasterId: '',
+          kickAccessToken: '',
           bannedWords: '',
           autoBanActive: document.getElementById('autoBanCheck').checked
         })

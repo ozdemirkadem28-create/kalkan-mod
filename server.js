@@ -276,6 +276,58 @@ app.post('/api/unban-device', requireAdmin, (req, res) => {
   syncRamCache(); res.json({ success: true });
 });
 
+const kickOAuthStates = {};
+app.get('/api/kick/connect', (req, res) => {
+  const u = adminTokens[req.query.token];
+  if (!u) return res.status(401).send('Önce yayıncı paneline giriş yapın.');
+  const clientId = process.env.KICK_CLIENT_ID;
+  if (!clientId) return res.send('<h3>⚠️ Kick Geliştirici Anahtarı (KICK_CLIENT_ID) henüz sunucuya tanımlanmadı.</h3><p>://kick.com üzerinden uygulama oluşturup anahtarları Railway Variables kısmına eklediğinizde tek tıkla bağlantı aktif olacaktır.</p><a href="/yayinci-paneli">← Panele Dön</a>');
+  const state = crypto.randomBytes(16).toString('hex');
+  const verifier = crypto.randomBytes(32).toString('base64url');
+  const challenge = crypto.createHash('sha256').update(verifier).digest('base64url');
+  kickOAuthStates[state] = { streamerUser: u, verifier };
+  const redirectUri = encodeURIComponent('https://kalkanmod.com');
+  const scopes = encodeURIComponent('user:read channel:read chat:write moderation:ban events:subscribe');
+  res.redirect(`https://kick.com{clientId}&redirect_uri=${redirectUri}&scope=${scopes}&code_challenge=${challenge}&code_challenge_method=S256&state=${state}`);
+});
+
+app.get('/api/kick/callback', async (req, res) => {
+  const { code, state } = req.query;
+  const st = kickOAuthStates[state];
+  if (!st || !code) return res.status(400).send('Geçersiz veya süresi dolmuş Kick bağlantısı.');
+  delete kickOAuthStates[state];
+  try {
+    const tokenRes = await fetch('https://kick.com', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({
+        grant_type: 'authorization_code',
+        client_id: process.env.KICK_CLIENT_ID,
+        client_secret: process.env.KICK_CLIENT_SECRET,
+        redirect_uri: 'https://kalkanmod.com',
+        code_verifier: st.verifier,
+        code
+      })
+    });
+    const td = await tokenRes.json();
+    if (!td.access_token) return res.send('❌ Kick token alınamadı: ' + JSON.stringify(td));
+    const userRes = await fetch('https://kick.com', { headers: { 'Authorization': 'Bearer ' + td.access_token } });
+    const ud = await userRes.json();
+    const bId = String(ud.data?.[0]?.user_id || ud.user_id || '');
+    db.prepare('UPDATE streamers SET kick_broadcaster_id = ?, kick_access_token = ?, auto_ban_active = 1 WHERE LOWER(username) = ?').run(bId, td.access_token, st.streamerUser);
+    await fetch('https://kick.com', {
+      method: 'POST',
+      headers: { 'Authorization': 'Bearer ' + td.access_token, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        broadcaster_user_id: Number(bId),
+        method: 'webhook',
+        events: [{ name: 'chat.message.sent', version: 1 }, { name: 'moderation.user.banned', version: 1 }]
+      })
+    });
+    res.redirect('/yayinci-paneli?kick=connected');
+  } catch (e) { res.send('❌ Bağlantı hatası: ' + e.message); }
+});
+
 app.post('/api/kick/webhook', async (req, res) => {
   const eventType = req.headers['kick-event-type'] || req.body.event_type || '';
   const data = req.body.data || req.body;
