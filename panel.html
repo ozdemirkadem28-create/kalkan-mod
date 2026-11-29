@@ -156,10 +156,13 @@
           settingsLoaded = true;
         }
 
+        const bannedIpsAll = new Set();
+        d.banned.forEach(b => (b.ip_addr || '').split('|').map(x => x.trim()).filter(Boolean).forEach(ip => bannedIpsAll.add(ip)));
         const seenActiveIps = new Set();
         const activeViewers = d.viewers.filter(v => {
           if (d.banned.some(b => b.credential_id === v.credential_id)) return false;
           const ips = (v.ip_addr || '').split('|').map(x => x.trim()).filter(Boolean);
+          if (ips.some(ip => bannedIpsAll.has(ip))) return false;
           if (ips.length > 0 && ips.some(ip => seenActiveIps.has(ip))) return false;
           ips.forEach(ip => seenActiveIps.add(ip));
           return true;
