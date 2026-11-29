@@ -129,7 +129,14 @@
           settingsLoaded = true;
         }
 
-        const activeViewers = d.viewers.filter(v => !d.banned.some(b => b.credential_id === v.credential_id));
+        const seenIps = new Set();
+        const activeViewers = d.viewers.filter(v => {
+          if (d.banned.some(b => b.credential_id === v.credential_id)) return false;
+          const ips = (v.ip_addr || '').split('|').map(x => x.trim()).filter(Boolean);
+          if (ips.length > 0 && ips.some(ip => seenIps.has(ip))) return false;
+          ips.forEach(ip => seenIps.add(ip));
+          return true;
+        });
         document.getElementById('vCount').textContent = activeViewers.length;
         document.getElementById('viewerList').innerHTML = activeViewers.map(v =>
           `<tr><td><b>${v.viewer_username}</b></td><td style="font-family:monospace;font-size:0.85rem;color:#94a3b8;">${v.credential_id.slice(0,18)}...</td><td><button class="btn-ban" onclick="banDevice('${v.credential_id}')">Banla</button></td></tr>`
