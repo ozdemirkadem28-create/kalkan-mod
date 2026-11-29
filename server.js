@@ -288,7 +288,7 @@ app.get('/api/kick/connect', (req, res) => {
   kickOAuthStates[state] = { streamerUser: u, verifier };
   const redirectUri = encodeURIComponent('https://kalkanmod.com');
   const scopes = encodeURIComponent('user:read channel:read chat:write moderation:ban events:subscribe'); console.log('OAuth Redirect ClientID:', clientId);
-  const authUrl = "https://kick.com" + clientId + "&redirect_uri=" + redirectUri + "&scope=" + scopes + "&code_challenge=" + challenge + "&code_challenge_method=S256&state=" + state; res.send("<!DOCTYPE html><html><body style=\"background:#0f172a;color:#38bdf8;font-family:sans-serif;text-align:center;padding:50px;\"><h3>🟢 Kick İzin Ekranına Yönlendiriliyorsunuz...</h3><script>window.location.href=" + JSON.stringify(authUrl) + ";</script></body></html>");
+  const authUrl = "https://kick.com" + clientId + "&redirect_uri=" + redirectUri + "&scope=" + scopes + "&code_challenge=" + challenge + "&code_challenge_method=S256&state=" + state; res.send("<!DOCTYPE html><html><body style=\"background:#0f172a;color:#38bdf8;font-family:sans-serif;text-align:center;padding:50px;\"><h3>🟢 Kick İzin Ekranına Yönlendiriliyorsunuz...</h3><script>window.location.href=" + String.fromCharCode(34) + authUrl + String.fromCharCode(34) + ";</script></body></html>");
 });
 
 app.get('/api/kick/callback', async (req, res) => {
