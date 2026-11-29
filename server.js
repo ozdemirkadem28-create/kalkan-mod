@@ -18,7 +18,7 @@ function syncRamCache() {
   db.prepare('SELECT streamer_username, credential_id, ip_addr FROM banned_devices').all().forEach(r => {
     const s = r.streamer_username.toLowerCase();
     ramBanned.add(s + ':' + r.credential_id);
-    if (r.ip_addr) ramBannedIps.add(s + ':' + r.ip_addr);
+    if (r.ip_addr) r.ip_addr.split('|').forEach(ip => { if (ip) ramBannedIps.add(s + ':' + ip); });
   });
   db.prepare('SELECT username, shield_active FROM streamers').all().forEach(r => ramShield.set(r.username.toLowerCase(), r.shield_active));
 }
@@ -26,26 +26,36 @@ syncRamCache();
 
 const getClientIp = (req) => (req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim();
 
-function banUserEverywhere(streamerUser, viewerUsername, credentialId, reason = 'Otomatik Koruma') {
+function banUserEverywhere(streamerUser, viewerUsername, credentialId, reason = 'Yayıncı Banı') {
   const s = streamerUser.toLowerCase();
-  const targets = [];
+  const targetMap = new Map();
+
   if (credentialId) {
     const dev = db.prepare('SELECT * FROM devices WHERE credential_id = ?').get(credentialId);
-    if (dev) targets.push(dev);
-    else targets.push({ credential_id: credentialId, ip_addr: '', viewer_username: viewerUsername });
+    if (dev) {
+      targetMap.set(dev.credential_id, dev);
+      if (dev.ip_addr) {
+        dev.ip_addr.split('|').filter(Boolean).forEach(ip => {
+          db.prepare('SELECT * FROM devices WHERE ip_addr LIKE ?').all('%' + ip + '%').forEach(d => targetMap.set(d.credential_id, d));
+        });
+      }
+    } else {
+      targetMap.set(credentialId, { credential_id: credentialId, ip_addr: '', viewer_username: viewerUsername || '' });
+    }
   }
   if (viewerUsername) {
-    db.prepare('SELECT * FROM devices WHERE LOWER(viewer_username) = ?').all(viewerUsername.toLowerCase()).forEach(d => targets.push(d));
+    db.prepare('SELECT * FROM devices WHERE LOWER(viewer_username) = ?').all(viewerUsername.toLowerCase()).forEach(d => targetMap.set(d.credential_id, d));
   }
-  targets.forEach(t => {
-    const ips = t.ip_addr ? t.ip_addr.split('|') : [''];
+
+  targetMap.forEach(t => {
+    const ips = t.ip_addr ? t.ip_addr.split('|').filter(Boolean) : [''];
     ips.forEach(ip => {
       db.prepare('INSERT OR IGNORE INTO banned_devices (streamer_username, credential_id, ip_addr, reason) VALUES (?, ?, ?, ?)').run(s, t.credential_id, ip, reason);
       if (ip) ramBannedIps.add(s + ':' + ip);
     });
     ramBanned.add(s + ':' + t.credential_id);
   });
-  return targets.length;
+  return targetMap.size;
 }
 
 async function kickApiAction(streamer, action, payload) {
@@ -103,15 +113,73 @@ app.get('/', (req, res) => {
   <button id="pcBtn" class="btn-qr" style="display:none;" onclick="startQrLogin()">📱 Telefonla QR Kod Okutarak Doğrula</button>
   <div id="qrContainer"><p style="font-weight:bold;margin:0 0 10px 0;">Telefon kamerasıyla okutun:</p><img id="qrImage" style="width:200px;height:200px;"/><p style="font-size:0.85rem;color:#475569;margin-bottom:0;">⏳ Telefondan cihaz onayı bekleniyor...</p></div>
   <div id="resultBox" class="status-box"></div>
-  <p style="font-size:0.75rem;color:#64748b;text-align:center;margin-top:16px;margin-bottom:0;">🔒 Biyometrik verileriniz cihazınızdan dışarı çıkmaz.</p><div style="text-align:center;margin-top:14px;padding-top:12px;border-top:1px solid #334155;"><a href="/yayinci-paneli" style="color:#38bdf8;text-decoration:none;font-size:0.85rem;font-weight:600;">🛡️ Yayıncı Kontrol Paneli Girişi →</a></div></div>
+  <p style="font-size:0.75rem;color:#64748b;text-align:center;margin-top:16px;margin-bottom:0;">🔒 Biyometrik verileriniz cihazınızdan dışarı çıkmaz.</p>
+  <div style="text-align:center;margin-top:14px;padding-top:12px;border-top:1px solid #334155;"><a href="/yayinci-paneli" style="color:#38bdf8;text-decoration:none;font-size:0.85rem;font-weight:600;">🛡️ Yayıncı Kontrol Paneli Girişi →</a></div></div>
   <script>${webauthnHelper}
-  const urlP=new URLSearchParams(location.search);if(urlP.get('kanal'))document.getElementById('streamerName').value=urlP.get('kanal');
+  const urlP=new URLSearchParams(location.search);
+  if(urlP.get('kanal')){const sn=document.getElementById('streamerName');sn.value=urlP.get('kanal');sn.readOnly=true;sn.style.opacity='0.75';sn.style.cursor='not-allowed';sn.style.borderColor='#38bdf8';}
   const isMobile=/Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
   document.getElementById('deviceBadge').innerText=isMobile?'📱 Mobil Cihaz':'💻 Bilgisayar (PC)';
   document.getElementById(isMobile?'mobileBtn':'pcBtn').style.display='block';
-  let timer=null;
-  async function verifyDirect(){const s=document.getElementById('streamerName').value.trim(),v=document.getElementById('viewerName').value.trim(),rb=document.getElementById('resultBox');if(!s||!v)return alert('Lütfen yayıncı ve kullanıcı adını girin.');try{const credId=await getOrCreateDeviceId(v);const r=await fetch('/api/verify-direct',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({streamerUsername:s,viewerUsername:v,credentialId:credId})});const d=await r.json();rb.style.display='block';rb.className=d.success?'status-box success':'status-box error';rb.textContent=d.message;}catch(e){rb.style.display='block';rb.className='status-box error';rb.textContent='❌ Doğrulama hatası: '+e.message;}}
-  async function startQrLogin(){const s=document.getElementById('streamerName').value.trim(),v=document.getElementById('viewerName').value.trim();if(!s||!v)return alert('Lütfen yayıncı ve kullanıcı adını girin.');document.getElementById('resultBox').style.display='none';const r=await fetch('/api/create-qr-session',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({streamerUsername:s,viewerUsername:v})});const d=await r.json();document.getElementById('qrImage').src=d.qrDataUrl;document.getElementById('qrContainer').style.display='block';if(timer)clearInterval(timer);timer=setInterval(async()=>{const c=await fetch('/api/check-qr-session/'+d.sessionId);const st=await c.json();if(st.status==='APPROVED'||st.status==='BANNED'){clearInterval(timer);document.getElementById('qrContainer').style.display='none';const rb=document.getElementById('resultBox');rb.style.display='block';rb.className=st.status==='APPROVED'?'status-box success':'status-box error';rb.textContent=st.message;if(st.status==='APPROVED'&&st.credentialId)startLiveWatch(s,st.credentialId);}},2000);}
+  let timer=null, liveWatch=null;
+
+  function startLiveWatch(s, cid) {
+    if (liveWatch) clearInterval(liveWatch);
+    liveWatch = setInterval(async () => {
+      try {
+        const r = await fetch('/api/check-live-status', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ streamerUsername: s, credentialId: cid })
+        });
+        const d = await r.json();
+        if (d.banned) {
+          clearInterval(liveWatch);
+          const rb = document.getElementById('resultBox');
+          rb.style.display = 'block';
+          rb.className = 'status-box error';
+          rb.textContent = d.message;
+        }
+      } catch (e) {}
+    }, 2000);
+  }
+
+  async function verifyDirect(){
+    const s=document.getElementById('streamerName').value.trim(),v=document.getElementById('viewerName').value.trim(),rb=document.getElementById('resultBox');
+    if(!s||!v)return alert('Lütfen yayıncı ve kullanıcı adını girin.');
+    try{
+      const credId=await getOrCreateDeviceId(v);
+      const r=await fetch('/api/verify-direct',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({streamerUsername:s,viewerUsername:v,credentialId:credId})});
+      const d=await r.json();
+      rb.style.display='block';
+      rb.className=d.success?'status-box success':'status-box error';
+      rb.textContent=d.message;
+      if(d.success) startLiveWatch(s, credId);
+    }catch(e){rb.style.display='block';rb.className='status-box error';rb.textContent='❌ Doğrulama hatası: '+e.message;}
+  }
+
+  async function startQrLogin(){
+    const s=document.getElementById('streamerName').value.trim(),v=document.getElementById('viewerName').value.trim();
+    if(!s||!v)return alert('Lütfen yayıncı ve kullanıcı adını girin.');
+    document.getElementById('resultBox').style.display='none';
+    const r=await fetch('/api/create-qr-session',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({streamerUsername:s,viewerUsername:v})});
+    const d=await r.json();
+    document.getElementById('qrImage').src=d.qrDataUrl;
+    document.getElementById('qrContainer').style.display='block';
+    if(timer)clearInterval(timer);
+    timer=setInterval(async()=>{
+      const c=await fetch('/api/check-qr-session/'+d.sessionId);
+      const st=await c.json();
+      if(st.status==='APPROVED'||st.status==='BANNED'){
+        clearInterval(timer);
+        document.getElementById('qrContainer').style.display='none';
+        const rb=document.getElementById('resultBox');
+        rb.style.display='block';
+        rb.className=st.status==='APPROVED'?'status-box success':'status-box error';
+        rb.textContent=st.message;
+        if(st.status==='APPROVED'&&st.credentialId) startLiveWatch(s, st.credentialId);
+      }
+    },2000);
+  }
   </script></body></html>`);
 });
 app.get('/yayinci-paneli', (req, res) => res.sendFile(__dirname + '/panel.html'));
@@ -197,7 +265,16 @@ app.post('/api/admin/settings', requireAdmin, (req, res) => {
 
 app.post('/api/admin/toggle-shield', requireAdmin, (req, res) => { db.prepare('UPDATE streamers SET shield_active = ? WHERE LOWER(username) = ?').run(req.body.active, req.streamerUser); ramShield.set(req.streamerUser, req.body.active); res.json({ success: true }); });
 app.post('/api/ban-device', requireAdmin, (req, res) => { banUserEverywhere(req.streamerUser, null, (req.body.credentialId || '').trim(), 'Yayıncı Manuel Banı'); res.json({ success: true }); });
-app.post('/api/unban-device', requireAdmin, (req, res) => { const s = req.streamerUser; const cid = (req.body.credentialId || '').trim(); db.prepare('DELETE FROM banned_devices WHERE LOWER(streamer_username) = ? AND credential_id = ?').run(s, cid); syncRamCache(); res.json({ success: true }); });
+app.post('/api/unban-device', requireAdmin, (req, res) => {
+  const s = req.streamerUser; const cid = (req.body.credentialId || '').trim();
+  const target = db.prepare('SELECT * FROM banned_devices WHERE LOWER(streamer_username) = ? AND credential_id = ?').get(s, cid);
+  if (target && target.ip_addr) {
+    db.prepare('DELETE FROM banned_devices WHERE LOWER(streamer_username) = ? AND (credential_id = ? OR ip_addr = ?)').run(s, cid, target.ip_addr);
+  } else {
+    db.prepare('DELETE FROM banned_devices WHERE LOWER(streamer_username) = ? AND credential_id = ?').run(s, cid);
+  }
+  syncRamCache(); res.json({ success: true });
+});
 
 app.post('/api/kick/webhook', async (req, res) => {
   const eventType = req.headers['kick-event-type'] || req.body.event_type || '';
@@ -214,22 +291,12 @@ app.post('/api/kick/webhook', async (req, res) => {
     }
     if (eventType === 'chat.message.sent' && streamer.shield_active === 1) {
       const senderName = (data.sender?.username || '').trim();
-      const content = (data.content || '').toLowerCase();
       const userDevices = db.prepare('SELECT * FROM devices WHERE LOWER(viewer_username) = ?').all(senderName.toLowerCase());
       const isBanned = userDevices.some(d => ramBanned.has(sName + ':' + d.credential_id));
-      const badWords = (streamer.banned_words || '').split(',').map(w => w.trim().toLowerCase()).filter(Boolean);
-      const hasBadWord = badWords.some(w => content.includes(w));
-
       if (isBanned) {
         await kickApiAction(streamer, 'delete_message', { messageId: data.message_id });
         if (streamer.auto_ban_active) await kickApiAction(streamer, 'ban_user', { userId: data.sender?.user_id });
         return res.json({ action: 'BLOCKED_BANNED_DEVICE' });
-      }
-      if (hasBadWord && streamer.auto_ban_active) {
-        banUserEverywhere(sName, senderName, null, 'Otomatik Kelime Filtresi');
-        await kickApiAction(streamer, 'delete_message', { messageId: data.message_id });
-        await kickApiAction(streamer, 'ban_user', { userId: data.sender?.user_id });
-        return res.json({ action: 'AUTO_BANNED_WORD' });
       }
       if (userDevices.length === 0) {
         await kickApiAction(streamer, 'delete_message', { messageId: data.message_id });

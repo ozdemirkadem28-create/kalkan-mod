@@ -40,6 +40,7 @@
         <span style="font-size:0.8rem; color:#94a3b8;"><span class="live-dot"></span>Canlı İzleme & Moderatör Senkronizasyonu Aktif</span>
       </div>
       <div>
+        <button onclick="copyShareLink()" style="background:#38bdf8; color:#0f172a; margin-right:8px;">📋 İzleyici Linkini Kopyala</button>
         <button id="shieldBtn" onclick="toggleShield()"></button>
         <button onclick="logout()" style="background:#475569; color:white; margin-left:8px;">Çıkış</button>
       </div>
@@ -71,10 +72,7 @@
         <input type="checkbox" id="autoBanCheck" style="width:auto; margin:0;" checked>
         <span>🤖 <b>Otomatik Ban Motoru:</b> Kick moderatörlerinin banladığı kişilerin cihazlarını otomatik mühürle ve klon hesapları engelle</span>
       </label>
-      <div style="display:flex; gap:10px; flex-wrap:wrap;">
-        <button onclick="saveSettings()" style="background:#38bdf8; color:#0f172a;">💾 Ayarları Kaydet</button>
-        
-      </div>
+      <button onclick="saveSettings()" style="background:#38bdf8; color:#0f172a;">💾 Ayarları Kaydet</button>
       <p id="settingsMsg" style="color:#4ade80; font-weight:bold; margin-top:10px; margin-bottom:0;"></p>
     </div>
   </div>
@@ -129,24 +127,40 @@
           settingsLoaded = true;
         }
 
-        const seenIps = new Set();
+        const seenActiveIps = new Set();
         const activeViewers = d.viewers.filter(v => {
           if (d.banned.some(b => b.credential_id === v.credential_id)) return false;
           const ips = (v.ip_addr || '').split('|').map(x => x.trim()).filter(Boolean);
-          if (ips.length > 0 && ips.some(ip => seenIps.has(ip))) return false;
-          ips.forEach(ip => seenIps.add(ip));
+          if (ips.length > 0 && ips.some(ip => seenActiveIps.has(ip))) return false;
+          ips.forEach(ip => seenActiveIps.add(ip));
           return true;
         });
+
         document.getElementById('vCount').textContent = activeViewers.length;
         document.getElementById('viewerList').innerHTML = activeViewers.map(v =>
           `<tr><td><b>${v.viewer_username}</b></td><td style="font-family:monospace;font-size:0.85rem;color:#94a3b8;">${v.credential_id.slice(0,18)}...</td><td><button class="btn-ban" onclick="banDevice('${v.credential_id}')">Banla</button></td></tr>`
         ).join('') || '<tr><td colspan="3" style="color:#64748b;">Henüz doğrulanmış aktif izleyici yok.</td></tr>';
 
-        document.getElementById('bCount').textContent = d.banned.length;
-        document.getElementById('bannedList').innerHTML = d.banned.map(b =>
+        const seenBannedIps = new Set();
+        const uniqueBanned = d.banned.filter(b => {
+          const ips = (b.ip_addr || '').split('|').map(x => x.trim()).filter(Boolean);
+          if (ips.length > 0 && ips.some(ip => seenBannedIps.has(ip))) return false;
+          ips.forEach(ip => seenBannedIps.add(ip));
+          return true;
+        });
+
+        document.getElementById('bCount').textContent = uniqueBanned.length;
+        document.getElementById('bannedList').innerHTML = uniqueBanned.map(b =>
           `<tr><td style="font-family:monospace;font-size:0.85rem;color:#fca5a5;">${b.credential_id.slice(0,18)}...</td><td style="font-size:0.85rem;color:#94a3b8;">${b.banned_at || '-'}</td><td><button class="btn-unban" onclick="unbanDevice('${b.credential_id}')">Banı Kaldır</button></td></tr>`
         ).join('') || '<tr><td colspan="3" style="color:#64748b;">Banlı cihaz bulunmuyor.</td></tr>';
       } catch (e) {}
+    }
+
+    function copyShareLink() {
+      const u = localStorage.getItem('kalkan_user') || '';
+      const link = location.origin + '/?kanal=' + encodeURIComponent(u);
+      navigator.clipboard.writeText(link);
+      alert('✅ İzleyici doğrulama linki kopyalandı:\n' + link);
     }
 
     async function saveSettings() {
@@ -161,18 +175,6 @@
       });
       document.getElementById('settingsMsg').textContent = '✅ Ayarlar kalıcı olarak kaydedildi!';
       setTimeout(() => document.getElementById('settingsMsg').textContent = '', 3000);
-    }
-
-    async function simulateModBan() {
-      const targetUser = prompt('Kick moderatörünün sohbetten banladığı kullanıcı adını yazın:');
-      if (!targetUser) return;
-      const r = await fetch('/api/kick/webhook', {
-        method: 'POST', headers: { 'Content-Type': 'application/json', 'kick-event-type': 'mod_ban_sim' },
-        body: JSON.stringify({ streamer_username: localStorage.getItem('kalkan_user'), username: targetUser })
-      });
-      const d = await r.json();
-      alert('🤖 Moderatör banı yakalandı! Cihaz otomatik mühürlendi (' + (d.syncedDevices || 0) + ' cihaz).');
-      refreshData();
     }
 
     async function toggleShield() {
