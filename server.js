@@ -228,7 +228,7 @@ app.get('/api/admin/dashboard', requireAdmin, (req, res) => {
   const bannedRows = db.prepare('SELECT * FROM banned_devices WHERE LOWER(streamer_username) = ? ORDER BY banned_at DESC').all(s);
   const bannedIds = new Set(bannedRows.map(b => b.credential_id));
   const activeViewers = db.prepare('SELECT * FROM devices ORDER BY id DESC').all().filter(v => !bannedIds.has(v.credential_id));
-  res.json({ shieldActive: st.shield_active, autoBanActive: st.auto_ban_active ?? 1, kickBroadcasterId: st.kick_broadcaster_id || '', bannedWords: st.banned_words || '', viewers: activeViewers, banned: bannedRows, dailyVerified: activeViewers.filter(v => (v.verified_at || '').startsWith(new Date().toISOString().slice(0,10))).length, dailyBanned: bannedRows.filter(b => (b.banned_at || '').startsWith(new Date().toISOString().slice(0,10))).length });
+  res.json({ shieldActive: st.shield_active, autoBanActive: st.auto_ban_active ?? 1, kickBroadcasterId: st.kick_broadcaster_id || (st.kick_access_token ? 'connected' : ''), bannedWords: st.banned_words || '', viewers: activeViewers, banned: bannedRows, dailyVerified: activeViewers.filter(v => (v.verified_at || '').startsWith(new Date().toISOString().slice(0,10))).length, dailyBanned: bannedRows.filter(b => (b.banned_at || '').startsWith(new Date().toISOString().slice(0,10))).length });
 });
 
 app.post('/api/admin/settings', requireAdmin, (req, res) => {
