@@ -130,9 +130,35 @@ async function getOrCreateDeviceId(v) {
   applyLang();
   let timer=null,liveWatch=null;
   function startLiveWatch(s,cid){if(liveWatch)clearInterval(liveWatch);liveWatch=setInterval(async()=>{try{const r=await fetch('/api/check-live-status',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({streamerUsername:s,credentialId:cid})});const d=await r.json();if(d.banned){clearInterval(liveWatch);const rb=document.getElementById('resultBox');rb.style.display='block';rb.className='status-box error';rb.textContent=trMsg(d.message);}}catch(e){}},2000);}
-  async function verifyDirect(){const s=document.getElementById('streamerName').value.trim(),v=document.getElementById('viewerName').value.trim(),rb=document.getElementById('resultBox');if(!s||!v)return alert(i18n[lang].fill);try{const credId=await getOrCreateDeviceId(v);const r=await fetch('/api/verify-direct',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({streamerUsername:s,viewerUsername:v,credentialId:credId})});const d=await r.json();rb.style.display='block';rb.className=d.success?'status-box success':'status-box error';rb.textContent=trMsg(d.message);if(d.success){startLiveWatch(s,credId);rb.innerHTML='<div>'+trMsg(d.message)+'</div><a href="https://kick.com+'" style="display:inline-block;margin-top:10px;padding:10px 18px;background:#53fc18;color:#000;font-weight:800;border-radius:8px;text-decoration:none;">💬 Kick Sohbetine Dön ('+s+')</a>';}}catch(e){rb.style.display='block';rb.className='status-box error';rb.textContent='❌ Error: '+e.message;}}
-  async function startQrLogin(){const s=document.getElementById('streamerName').value.trim(),v=document.getElementById('viewerName').value.trim();if(!s||!v)return alert(i18n[lang].fill);document.getElementById('resultBox').style.display='none';const r=await fetch('/api/create-qr-session',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({streamerUsername:s,viewerUsername:v})});const d=await r.json();document.getElementById('qrImage').src=d.qrDataUrl;document.getElementById('qrContainer').style.display='block';if(timer)clearInterval(timer);timer=setInterval(async()=>{const c=await fetch('/api/check-qr-session/'+d.sessionId);const st=await c.json();if(st.status==='APPROVED'||st.status==='BANNED'){clearInterval(timer);document.getElementById('qrContainer').style.display='none';const rb=document.getElementById('resultBox');rb.style.display='block';rb.className=st.status==='APPROVED'?'status-box success':'status-box error';rb.textContent=trMsg(st.message);if(st.status==='APPROVED'&&st.credentialId)startLiveWatch(s,st.credentialId);}},2000);}
-  </script></body></html>`);
+  async function verifyDirect() {
+  const s = document.getElementById('streamerName').value.trim();
+  const v = document.getElementById('viewerName').value.trim();
+  const rb = document.getElementById('resultBox');
+  if (!s || !v) return alert('Lütfen tüm alanları doldurun.');
+  try {
+    const credId = await getOrCreateDeviceId(v);
+    const r = await fetch('/api/verify-direct', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ streamerUsername: s, viewerUsername: v, credentialId: credId })
+    });
+    const d = await r.json();
+    rb.style.display = 'block';
+    rb.className = d.success ? 'status-box success' : 'status-box error';
+    if (d.success) {
+      startLiveWatch(s, credId);
+      const kickHome = String.fromCharCode(104,116,116,112,115,58,47,47,107,105,99,107,46,99,111,109,47) + encodeURIComponent(s);
+      rb.innerHTML = '<div style="margin-bottom:10px;font-weight:700;">✅ Doğrulama Başarılı! Artık sohbete yazabilirsiniz.</div><a href="' + kickHome + '" style="display:inline-block;padding:12px 20px;background:#53fc18;color:#000;font-weight:800;border-radius:8px;text-decoration:none;">💬 Kick Sohbetine Dön (' + s + ')</a>';
+    } else {
+      rb.textContent = d.message || 'Doğrulama başarısız.';
+    }
+  } catch (err) {
+    rb.style.display = 'block';
+    rb.className = 'status-box error';
+    rb.textContent = 'Bağlantı hatası: ' + err.message;
+  }
+}
+</script></body></html>`);
 });
 app.get('/yayinci-paneli', (req, res) => res.sendFile(__dirname + '/panel.html'));
 app.get('/mobile-verify/:sessionId', (req, res) => {
