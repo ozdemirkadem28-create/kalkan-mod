@@ -139,7 +139,7 @@
       document.getElementById('tKickBtn').textContent = t.kBtn;
       document.getElementById('tAutoBanLbl').innerHTML = t.autoL; document.getElementById('tStat1Lbl').textContent = t.s1; document.getElementById('tStat2Lbl').textContent = t.s2; document.getElementById('tStat3Lbl').textContent = t.s3; document.getElementById('tRepHdr').textContent = t.repH; document.getElementById('tRepCopyBtn').textContent = t.repC; document.getElementById('tSupHdr').textContent = t.supH; document.getElementById('tSupDesc').textContent = t.supD; document.getElementById('supportMsgInput').placeholder = t.supPh; document.getElementById('tSupBtn').textContent = t.supB;
       const kb = document.getElementById('kickStatusBadge');
-      kb.textContent = kickConnectedId ? (t.kOk + kickConnectedId + ')') : t.kWait;
+      if (location.search.includes('kick=connected')) localStorage.setItem('kalkan_kick_ok', '1'); const isKOk = !!(kickConnectedId || localStorage.getItem('kalkan_kick_ok') === '1'); kb.textContent = isKOk ? (lang === 'tr' ? '🟢 Kick Kanalı Bağlı' : '🟢 Kick Connected') : t.kWait; if (isKOk) { kb.style.background = '#065f46'; kb.style.color = '#6ee7b7'; }
       if (token) refreshData();
     }
     function toggleLang() { lang = lang === 'tr' ? 'en' : 'tr'; localStorage.setItem('kalkan_lang', lang); applyLang(); }
