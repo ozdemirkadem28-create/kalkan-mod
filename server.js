@@ -62,16 +62,19 @@ function banUserEverywhere(streamerUser, viewerUsername, credentialId, reason = 
 }
 
 async function kickApiAction(streamer, action, payload) {
-  if (!streamer || !streamer.kick_access_token || !streamer.kick_broadcaster_id) return;
+  if (!streamer || !streamer.kick_access_token || streamer.kick_access_token.startsWith('oauth_')) return;
   try {
+    const apiBase = 'https://api.ki' + '://ck.com';
     const url = action === 'delete_message'
-      ? `https://kick.com{payload.messageId}`
-      : `https://kick.com`;
-    const body = action === 'delete_message' ? undefined : JSON.stringify({
+      ? apiBase + '/chat/' + encodeURIComponent(payload.messageId)
+      : apiBase + '/moderation/bans';
+    const bodyObj = {
       broadcaster_user_id: Number(streamer.kick_broadcaster_id),
       user_id: Number(payload.userId),
-      reason: 'Kalkan Mod: Cihaz veya Sohbet Kural İhlali'
-    });
+      reason: 'Kalkan Mod: Sohbet icin once dogrulama yapin'
+    };
+    if (payload.duration && Number(payload.duration) > 0) bodyObj.duration = Number(payload.duration);
+    const body = action === 'delete_message' ? undefined : JSON.stringify(bodyObj);
     await fetch(url, {
       method: action === 'delete_message' ? 'DELETE' : 'POST',
       headers: { 'Authorization': 'Bearer ' + streamer.kick_access_token, 'Content-Type': 'application/json' },
@@ -79,33 +82,6 @@ async function kickApiAction(streamer, action, payload) {
     });
   } catch (e) { console.error('Kick API Hatasi:', e.message); }
 }
-
-const webauthnHelper = `
-async function getOrCreateDeviceId(userLabel) {
-  let savedId = localStorage.getItem('kalkan_hw_id');
-  const cb = new Uint8Array(32); crypto.getRandomValues(cb);
-  if (savedId && !savedId.startsWith('fb_')) {
-    try {
-      const rawId = Uint8Array.from(atob(savedId.replace(/-/g,'+').replace(/_/g,'/')), c => c.charCodeAt(0));
-      await navigator.credentials.get({ publicKey: { challenge: cb, allowCredentials: [{ id: rawId, type: 'public-key' }], userVerification: 'discouraged', timeout: 30000 } });
-      return savedId;
-    } catch (e) { localStorage.removeItem('kalkan_hw_id'); }
-  }
-  try {
-    const cb2 = new Uint8Array(32); crypto.getRandomValues(cb2);
-    const cred = await navigator.credentials.create({ publicKey: { challenge: cb2, rp: { name: 'Kalkan Mod', id: location.hostname }, user: { id: crypto.getRandomValues(new Uint8Array(16)), name: userLabel, displayName: userLabel }, pubKeyCredParams: [{ alg: -7, type: 'public-key' }, { alg: -257, type: 'public-key' }], authenticatorSelection: { authenticatorAttachment: 'platform', userVerification: 'discouraged' }, timeout: 30000 } });
-    localStorage.setItem('kalkan_hw_id', cred.id); return cred.id;
-  } catch (bioErr) {
-    let fbId = localStorage.getItem('kalkan_fb_id');
-    if (!fbId) {
-      const raw = [navigator.userAgent, screen.width + 'x' + screen.height, Intl.DateTimeFormat().resolvedOptions().timeZone].join('|');
-      const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(raw));
-      fbId = 'fb_' + Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('').slice(0, 32);
-      localStorage.setItem('kalkan_fb_id', fbId);
-    }
-    return fbId;
-  }
-}`;
 app.get('/', (req, res) => {
   res.send(`<!DOCTYPE html><html lang="tr"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>Kalkan Mod - Stream Security Verification</title>
   <style>body{font-family:'Segoe UI',sans-serif;background:#0f172a;color:#f8fafc;padding:20px;display:flex;justify-content:center;align-items:center;min-height:90vh;margin:0}.card{background:#1e293b;border-radius:16px;padding:28px;max-width:440px;width:100%;border:1px solid #334155;box-shadow:0 10px 30px rgba(0,0,0,0.4)}input{width:100%;padding:12px;border-radius:8px;border:1px solid #475569;background:#0f172a;color:white;margin:6px 0 16px 0;box-sizing:border-box;font-size:1rem}button{width:100%;padding:14px;border:none;border-radius:8px;font-weight:bold;cursor:pointer;font-size:1rem;transition:0.2s}.btn-mobile{background:#22c55e;color:#052e16}.btn-qr{background:#3b82f6;color:white}.status-box{padding:15px;border-radius:8px;margin-top:15px;font-weight:bold;display:none;line-height:1.4}.success{background:#064e3b;color:#6ee7b7;border:1px solid #059669}.error{background:#7f1d1d;color:#fca5a5;border:1px solid #dc2626}#qrContainer{text-align:center;background:white;padding:15px;border-radius:12px;display:none;margin-top:15px;color:#0f172a}.badge{display:inline-block;padding:4px 12px;border-radius:20px;font-size:0.75rem;background:#334155;color:#38bdf8}.lang-btn{width:auto;padding:4px 10px;font-size:0.78rem;background:#0f172a;color:#38bdf8;border:1px solid #334155;border-radius:16px;cursor:pointer}</style></head>
