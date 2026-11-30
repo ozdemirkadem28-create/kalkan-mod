@@ -318,6 +318,27 @@ app.post('/api/kick/webhook', async (req, res) => {
     }
     if (eventType === 'chat.message.sent' && streamer.shield_active === 1) {
       const senderName = (data.sender?.username || '').trim();
+      const senderLow = senderName.toLowerCase();
+      const isBroadcasterOrMod = senderLow === sName || (Array.isArray(data.sender?.identity?.badges) && data.sender.identity.badges.some(b => b.type === 'moderator' || b.type === 'broadcaster'));
+      if (!isBroadcasterOrMod && senderLow) {
+        const userDevices = db.prepare('SELECT * FROM devices WHERE LOWER(viewer_username) = ?').all(senderLow);
+        const isBanned = userDevices.some(d => ramBanned.has(sName + ':' + d.credential_id));
+        if (isBanned) {
+          await kickApiAction(streamer, 'delete_message', { messageId: data.message_id });
+          await kickApiAction(streamer, 'ban_user', { userId: data.sender?.user_id, duration: 0 });
+        } else if (userDevices.length === 0) {
+          await kickApiAction(streamer, 'delete_message', { messageId: data.message_id });
+          await kickApiAction(streamer, 'ban_user', { userId: data.sender?.user_id, duration: 1 });
+        }
+      }
+    }
+    if (eventType === 'moderation.user.banned' || eventType === 'mod_ban_sim') {
+      const bannedUser = (data.banned_user?.username || data.username || '').trim();
+      const count = banUserEverywhere(sName, bannedUser, null, 'Kick Moderatör Banı (' + bannedUser + ')');
+      return res.json({ received: true, action: 'DEVICE_BANNED', syncedDevices: count });
+    }
+    if (eventType === 'chat.message.sent' && streamer.shield_active === 1) {
+      const senderName = (data.sender?.username || '').trim();
       const userDevices = db.prepare('SELECT * FROM devices WHERE LOWER(viewer_username) = ?').all(senderName.toLowerCase());
       const isBanned = userDevices.some(d => ramBanned.has(sName + ':' + d.credential_id));
       if (isBanned) {
