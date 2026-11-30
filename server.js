@@ -184,24 +184,40 @@ app.get('/api/check-qr-session/:sessionId', (req, res) => res.json(qrSessions[re
 app.post('/api/complete-qr-session', (req, res) => { const s = qrSessions[req.body.sessionId]; if (!s) return res.status(404).json({ message: 'Oturum yok' }); const mobIp = getClientIp(req); const r = checkAccess(s.streamerUsername, s.viewerUsername, req.body.credentialId, mobIp); if (r.ok && s.pcIp && s.pcIp !== mobIp) { db.prepare('UPDATE devices SET ip_addr = ? WHERE credential_id = ?').run(s.pcIp + '|' + mobIp, req.body.credentialId); } s.credentialId = req.body.credentialId; s.status = r.ok ? 'APPROVED' : 'BANNED'; s.message = r.msg; res.json({ message: r.ok ? '✅ Onaylandı! Bilgisayar ekranınıza bakabilirsiniz.' : r.msg }); });
 
 app.post('/api/admin/register', (req, res) => {
-  const u = (req.body.username || '').trim().toLowerCase(); const p = (req.body.password || '').trim();
-  if (!u || p.length < 4) return res.json({ success: false, message: 'Kanal adı ve en az 4 haneli şifre girin.' });
-  const existing = db.prepare('SELECT * FROM streamers WHERE LOWER(username) = ?').get(u);
-  if (existing && existing.password_hash) return res.json({ success: false, message: 'Bu kanal zaten kayıtlı! Giriş yapmayı deneyin.' });
-  if (existing) db.prepare('UPDATE streamers SET password_hash = ? WHERE LOWER(username) = ?').run(hashPass(p), u);
-  else db.prepare('INSERT INTO streamers (username, shield_active, auto_ban_active, password_hash) VALUES (?, 1, 1, ?)').run(u, hashPass(p));
-  ramShield.set(u, 1); const token = crypto.randomBytes(24).toString('hex'); adminTokens[token] = row ? row.username.toLowerCase() : u; res.json({ success: true, token, username: u });
+  try {
+    const rawU = String(req.body.username || '').trim().toLowerCase();
+    const u = normUser(rawU);
+    const p = String(req.body.password || '').trim();
+    if (!u || p.length < 4) return res.json({ success: false, message: 'Kullanıcı adı ve en az 4 haneli şifre girin.' });
+    const exists = db.prepare('SELECT * FROM streamers WHERE LOWER(username) = ? OR LOWER(username) = ?').get(u, rawU);
+    if (exists) return res.json({ success: false, message: 'Bu yayıncı adı zaten kayıtlı.' });
+    db.prepare('INSERT INTO streamers (username, password, shield_active) VALUES (?, ?, 1)').run(rawU, p);
+    const token = crypto.randomBytes(24).toString('hex');
+    adminTokens[token] = rawU;
+    res.json({ success: true, token, username: rawU });
+  } catch (err) {
+    res.json({ success: false, message: 'Kayıt hatası: ' + err.message });
+  }
 });
 
 app.post('/api/admin/login', (req, res) => {
-  const u = (req.body.username || '').trim().toLowerCase(); const p = (req.body.password || '').trim();
-  const st = db.prepare('SELECT * FROM streamers WHERE LOWER(username) = ?').get(u);
-  if (!st || !st.password_hash || st.password_hash !== hashPass(p)) return res.json({ success: false, message: 'Hatalı kanal adı veya şifre!' });
-  const token = crypto.randomBytes(24).toString('hex'); adminTokens[token] = row ? row.username.toLowerCase() : u; res.json({ success: true, token, username: u });
+  try {
+    const rawU = String(req.body.username || '').trim().toLowerCase();
+    const u = normUser(rawU);
+    const p = String(req.body.password || '').trim();
+    const rows = db.prepare('SELECT * FROM streamers').all();
+    const found = rows.find(r => {
+      const dbU = String(r.username || '').trim().toLowerCase();
+      return (dbU === rawU || normUser(dbU) === u) && String(r.password || '').trim() === p;
+    });
+    if (!found) return res.json({ success: false, message: '❌ Hatalı yayıncı adı veya şifre!' });
+    const token = crypto.randomBytes(24).toString('hex');
+    adminTokens[token] = found.username.toLowerCase();
+    res.json({ success: true, token, username: found.username.toLowerCase() });
+  } catch (err) {
+    res.json({ success: false, message: 'Giriş hatası: ' + err.message });
+  }
 });
-
-const requireAdmin = (req, res, next) => { const u = adminTokens[req.headers['authorization']]; if (!u) return res.status(401).json({ error: 'Yetkisiz' }); req.streamerUser = u.toLowerCase(); next(); };
-
 app.get('/api/admin/dashboard', requireAdmin, (req, res) => {
   const s = req.streamerUser; const st = db.prepare('SELECT * FROM streamers WHERE LOWER(username) = ?').get(s);
   const bannedRows = db.prepare('SELECT * FROM banned_devices WHERE LOWER(streamer_username) = ? ORDER BY banned_at DESC').all(s);
