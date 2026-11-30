@@ -206,10 +206,12 @@ app.post('/api/admin/login', (req, res) => {
     const rawU = String(req.body.username || '').trim().toLowerCase();
     const u = normUser(rawU);
     const p = String(req.body.password || '').trim();
+    const pHash = crypto.createHash('sha256').update(p).digest('hex');
     const rows = db.prepare('SELECT * FROM streamers').all();
     const found = rows.find(r => {
       const dbU = String(r.username || '').trim().toLowerCase();
-      return (dbU === rawU || normUser(dbU) === u) && String(r.password || '').trim() === p;
+      const dbP = String(r.password || r.password_hash || '').trim();
+      return (dbU === rawU || normUser(dbU) === u) && (dbP === p || dbP === pHash);
     });
     if (!found) return res.json({ success: false, message: '❌ Hatalı yayıncı adı veya şifre!' });
     const token = crypto.randomBytes(24).toString('hex');
