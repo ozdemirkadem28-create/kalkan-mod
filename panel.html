@@ -98,7 +98,7 @@
       <h3 id="tSupHdr" style="margin-top:0; color:#38bdf8;">💬 Anlık Destek, Öneri & Talep Gönder</h3>
       <p id="tSupDesc" style="font-size:0.88rem; color:#94a3b8; margin-top:0;">Sistemle ilgili gördüğünüz eksikleri, önerilerinizi veya destek taleplerinizi doğrudan geliştirici ekibe iletin.</p>
       <textarea id="supportMsgInput" rows="3" placeholder="Öneri veya destek mesajınızı buraya yazın..." style="width:100%; padding:11px; border-radius:8px; border:1px solid #475569; background:#0f172a; color:white; box-sizing:border-box; font-family:inherit; font-size:0.92rem; margin-bottom:10px;"></textarea>
-      <button id="tSupBtn" onclick="sendSupportTicket()" style="background:#38bdf8; color:#0f172a; width:100%; padding:11px;">📨 Geliştiriciye Gönder</button>
+      <button type="button" id="tSupBtn" onclick="sendSupportTicket()" style="background:#38bdf8; color:#0f172a; width:100%; padding:11px;">📨 Geliştiriciye Gönder</button>
       <p id="supportStatus" style="color:#4ade80; font-weight:bold; margin-top:10px; margin-bottom:0;"></p>
     </div>
   </div>
@@ -168,7 +168,7 @@
       if (!token) return;
       const t = dict[lang];
       try {
-        const r = await fetch('/api/admin/dashboard?t=' + Date.now(), { headers: { 'Authorization': token }, cache: 'no-store' });
+        const r = await fetch('/api/admin/dashboard?t=' + Date.now(), { headers: { 'Authorization': localStorage.getItem('kalkan_token') || token || '' }, cache: 'no-store' });
         if (r.status === 401) return logout();
         const d = await r.json();
         currentShield = d.shieldActive;
@@ -228,13 +228,13 @@
     }
     function connectKick() { location.href = '/api/kick/connect?token=' + encodeURIComponent(token); }
     async function saveAutoBan() {
-      await fetch('/api/admin/settings', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': token }, body: JSON.stringify({ kickBroadcasterId: '', kickAccessToken: '', bannedWords: '', autoBanActive: document.getElementById('autoBanCheck').checked }) });
+      await fetch('/api/admin/settings', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': localStorage.getItem('kalkan_token') || token || '' }, body: JSON.stringify({ kickBroadcasterId: '', kickAccessToken: '', bannedWords: '', autoBanActive: document.getElementById('autoBanCheck').checked }) });
       document.getElementById('settingsMsg').textContent = dict[lang].saved;
       setTimeout(() => document.getElementById('settingsMsg').textContent = '', 3000);
     }
-    async function toggleShield() { await fetch('/api/admin/toggle-shield', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': token }, body: JSON.stringify({ active: currentShield ? 0 : 1 }) }); refreshData(); }
-    async function banDevice(credentialId) { await fetch('/api/ban-device', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': token }, body: JSON.stringify({ credentialId }) }); refreshData(); }
-    async function unbanDevice(credentialId) { await fetch('/api/unban-device', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': token }, body: JSON.stringify({ credentialId }) }); refreshData(); }
+    async function toggleShield() { await fetch('/api/admin/toggle-shield', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': localStorage.getItem('kalkan_token') || token || '' }, body: JSON.stringify({ active: currentShield ? 0 : 1 }) }); refreshData(); }
+    async function banDevice(credentialId) { await fetch('/api/ban-device', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': localStorage.getItem('kalkan_token') || token || '' }, body: JSON.stringify({ credentialId }) }); refreshData(); }
+    async function unbanDevice(credentialId) { await fetch('/api/unban-device', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': localStorage.getItem('kalkan_token') || token || '' }, body: JSON.stringify({ credentialId }) }); refreshData(); }
         function copyDailyReport() {
       const u = localStorage.getItem('kalkan_user') || 'Streamer';
       const txt = '🛡️ Kalkan Mod - ' + u + '\n' + document.getElementById('dailyReportText').innerText + '\n🔗 https://kalkanmod.com';
@@ -245,7 +245,7 @@
       const inp = document.getElementById('supportMsgInput');
       const message = inp.value.trim();
       if (!message) return;
-      const r = await fetch('/api/support', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': token }, body: JSON.stringify({ message, username: localStorage.getItem('kalkan_user') || '' }) });
+      const r = await fetch('/api/support', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': localStorage.getItem('kalkan_token') || token || '' }, body: JSON.stringify({ message, username: localStorage.getItem('kalkan_user') || '' }) });
       const d = await r.json();
       if (d.success) {
         inp.value = '';
