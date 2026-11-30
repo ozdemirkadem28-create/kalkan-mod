@@ -240,7 +240,7 @@ app.post('/api/admin/settings', requireAdmin, (req, res) => {
   res.json({ success: true });
 });
 
-app.post('/api/admin/toggle-shield', requireAdmin, (req, res) => { db.prepare('UPDATE streamers SET shield_active = ? WHERE LOWER(username) = ?').run(req.body.active, req.streamerUser); ramShield.set(req.streamerUser, req.body.active); res.json({ success: true }); });
+app.post('/api/admin/toggle-shield', requireAdmin, (req, res) => { db.prepare('UPDATE streamers SET shield_active = ? WHERE LOWER(username) = ? OR LOWER(username) = ?').run(req.body.active, req.streamerUser, req.streamerUser.replace(/i/g, 'ı')); ramShield.set(req.streamerUser, req.body.active); res.json({ success: true }); });
 app.post('/api/ban-device', requireAdmin, (req, res) => { banUserEverywhere(req.streamerUser, null, (req.body.credentialId || '').trim(), 'Yayıncı Manuel Banı'); res.json({ success: true }); });
 app.post('/api/unban-device', requireAdmin, (req, res) => {
   const s = req.streamerUser; const cid = (req.body.credentialId || '').trim();
@@ -264,7 +264,7 @@ app.get('/api/kick/callback', async (req, res) => {
   try {
     const cid = (process.env.KICK_CLIENT_ID || '').replace(/[^a-zA-Z0-9]/g, '');
     const csec = (process.env.KICK_CLIENT_SECRET || '').replace(/\s+/g, '');
-    const tokenRes = await fetch('https://kick.com', {
+    const tokenRes = await fetch('https://id.kick.com/oauth/token', {
       method: 'POST',
       headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'Accept': 'application/json' },
       body: new URLSearchParams({ grant_type: 'authorization_code', client_id: cid, client_secret: csec, redirect_uri: 'https://kalkanmod.com', code_verifier: st.verifier, code })

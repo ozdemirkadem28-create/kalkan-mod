@@ -233,7 +233,7 @@
       document.getElementById('settingsMsg').textContent = dict[lang].saved;
       setTimeout(() => document.getElementById('settingsMsg').textContent = '', 3000);
     }
-    async function toggleShield() { await fetch('/api/admin/toggle-shield', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': localStorage.getItem('kalkan_token') || token || '' }, body: JSON.stringify({ active: currentShield ? 0 : 1 }) }); refreshData(); }
+    async function toggleShield() { await fetch('/api/admin/toggle-shield', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': localStorage.getItem('kalkan_token') || token || '' }, body: JSON.stringify({ active: currentShield ? 0 : 1, username: localStorage.getItem('kalkan_user') || '' }) }); refreshData(); }
     async function banDevice(credentialId) { await fetch('/api/ban-device', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': localStorage.getItem('kalkan_token') || token || '' }, body: JSON.stringify({ credentialId }) }); refreshData(); }
     async function unbanDevice(credentialId) { await fetch('/api/unban-device', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': localStorage.getItem('kalkan_token') || token || '' }, body: JSON.stringify({ credentialId }) }); refreshData(); }
         function copyDailyReport() {
