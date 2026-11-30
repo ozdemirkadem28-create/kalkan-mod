@@ -14,6 +14,7 @@ const qrSessions = {}, adminTokens = {};
 const hashPass = (p) => crypto.createHash('sha256').update(p).digest('hex');
 
 const ramVerified = new Set(), ramBanned = new Set(), ramBannedIps = new Set(), ramShield = new Map();
+try { db.exec('ALTER TABLE banned_devices ADD COLUMN ip_addr TEXT'); } catch(e) {}
 function syncRamCache() {
   ramVerified.clear(); ramBanned.clear(); ramBannedIps.clear();
   db.prepare('SELECT credential_id FROM devices').all().forEach(r => ramVerified.add(r.credential_id));
@@ -218,6 +219,8 @@ app.post('/api/admin/login', (req, res) => {
     res.json({ success: false, message: 'Giriş hatası: ' + err.message });
   }
 });
+function requireAdmin(req, res, next) { const u = adminTokens[req.headers['authorization']]; if (!u) return res.status(401).json({ success: false }); req.streamerUser = u; next(); }
+
 app.get('/api/admin/dashboard', requireAdmin, (req, res) => {
   const s = req.streamerUser; const st = db.prepare('SELECT * FROM streamers WHERE LOWER(username) = ?').get(s);
   const bannedRows = db.prepare('SELECT * FROM banned_devices WHERE LOWER(streamer_username) = ? ORDER BY banned_at DESC').all(s);
