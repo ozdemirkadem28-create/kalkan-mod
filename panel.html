@@ -44,7 +44,7 @@
       <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center;">
         <button class="lang-btn" onclick="toggleLang()" id="langBtn2">🇬🇧 EN</button>
         <button id="tCopyBtn" onclick="copyShareLink()" style="background:#38bdf8; color:#0f172a;">📋 İzleyici Linkini Kopyala</button>
-        <button id="shieldBtn" onclick="toggleShield()"></button>
+        <button id="shieldBtn" onclick="toggleShield()" style="background:#22c55e; color:#0f172a;">🛡️ Kalkan Aktif</button>
         <button id="tLogoutBtn" onclick="logout()" style="background:#475569; color:white;">Çıkış</button>
       </div>
     </div>
@@ -173,7 +173,7 @@
         const d = await r.json();
         currentShield = d.shieldActive;
         const sb = document.getElementById('shieldBtn');
-        sb.textContent = currentShield ? t.shOn : t.shOff;
+        sb.textContent = currentShield ? (t.shOn || (lang === 'tr' ? '🛡️ Kalkan Aktif' : '🛡️ Shield Active')) : (t.shOff || (lang === 'tr' ? '⏸️ Kalkan Duraklatıldı' : '⏸️ Shield Paused'));
         sb.style.background = currentShield ? '#22c55e' : '#64748b';
         sb.style.color = currentShield ? '#052e16' : 'white';
 
