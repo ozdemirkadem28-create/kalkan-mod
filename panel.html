@@ -169,7 +169,7 @@
       const t = dict[lang];
       try {
         const r = await fetch('/api/admin/dashboard?t=' + Date.now(), { headers: { 'Authorization': localStorage.getItem('kalkan_token') || token || '' }, cache: 'no-store' });
-        if (r.status === 401) return logout();
+        if (r.status === 401) return;
         const d = await r.json();
         currentShield = d.shieldActive;
         const sb = document.getElementById('shieldBtn');
@@ -241,17 +241,19 @@
       navigator.clipboard.writeText(txt);
       alert(lang === 'tr' ? '✅ Günlük rapor panoya kopyalandı!' : '✅ Daily report copied to clipboard!');
     }
-    async function sendSupportTicket() {
+        async function sendSupportTicket() {
       const inp = document.getElementById('supportMsgInput');
       const message = inp.value.trim();
       if (!message) return;
-      const r = await fetch('/api/support', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': localStorage.getItem('kalkan_token') || token || '' }, body: JSON.stringify({ message, username: localStorage.getItem('kalkan_user') || '' }) });
-      const d = await r.json();
-      if (d.success) {
-        inp.value = '';
-        document.getElementById('supportStatus').textContent = dict[lang].supOk;
-        setTimeout(() => document.getElementById('supportStatus').textContent = '', 4000);
-      }
+      try {
+        const r = await fetch('/api/support', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': localStorage.getItem('kalkan_token') || '' }, body: JSON.stringify({ message, username: localStorage.getItem('kalkan_user') || '' }) });
+        const d = await r.json();
+        if (d.success) {
+          inp.value = '';
+          document.getElementById('supportStatus').textContent = dict[lang].supOk;
+          setTimeout(() => document.getElementById('supportStatus').textContent = '', 4000);
+        }
+      } catch (e) {}
     }
     function logout() { if (pollTimer) clearInterval(pollTimer); localStorage.removeItem('kalkan_token'); location.reload(); }
   </script>
