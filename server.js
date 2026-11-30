@@ -291,8 +291,7 @@ app.post('/api/kick/webhook', async (req, res) => {
 
 const PORT = process.env.PORT || 8080;
 app.post('/api/support', async (req, res) => {
-  const u = adminTokens[req.headers['authorization']];
-  if (!u) return res.status(401).json({ success: false });
+  const u = adminTokens[req.headers['authorization']] || String(req.body.username || 'Anonim').trim();
   const msg = String(req.body.message || '').trim().slice(0, 1000);
   if (!msg) return res.json({ success: false });
   const now = new Date().toISOString().replace('T', ' ').slice(0, 19);

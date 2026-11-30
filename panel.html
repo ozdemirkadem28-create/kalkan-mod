@@ -245,7 +245,7 @@
       const inp = document.getElementById('supportMsgInput');
       const message = inp.value.trim();
       if (!message) return;
-      const r = await fetch('/api/support', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': token }, body: JSON.stringify({ message }) });
+      const r = await fetch('/api/support', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': token }, body: JSON.stringify({ message, username: localStorage.getItem('kalkan_user') || '' }) });
       const d = await r.json();
       if (d.success) {
         inp.value = '';
