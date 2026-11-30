@@ -422,4 +422,5 @@ app.get('/kurucu-destek', (req, res) => {
   const listHtml = rows.map(r => `<div style="background:#1e293b;border:1px solid #334155;border-radius:10px;padding:15px;margin-bottom:12px;"><div style="color:#38bdf8;font-weight:bold;">👤 ${r.streamer_username} <span style="color:#94a3b8;font-size:0.8rem;float:right;">🕒 ${r.created_at}</span></div><p style="margin:8px 0 0 0;color:#f8fafc;white-space:pre-wrap;">${r.message.replace(/</g,'&lt;')}</p></div>`).join('') || '<p style="color:#94a3b8;">Henüz gelen mesaj yok.</p>';
   res.send(`<!DOCTYPE html><html><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0"><title>Kalkan Mod - Kurucu Destek Kutusu</title></head><body style="background:#0f172a;color:#f8fafc;font-family:sans-serif;max-width:750px;margin:auto;padding:20px;"><h2 style="color:#38bdf8;">📬 Yayıncı Destek & Öneri Gelen Kutusu (${rows.length})</h2>${listHtml}</body></html>`);
 });
+const PORT = process.env.PORT || 3000;
 app.listen(PORT, '0.0.0.0', () => console.log('🚀 Kalkan Mod Tam Surum Sunucusu Hazir (Port: ' + PORT + ')'));
