@@ -242,7 +242,7 @@ app.get('/api/kick/connect', (req, res) => {
   const challenge = crypto.createHash('sha256').update(verifier).digest('base64url');
   kickOAuthStates[state] = { streamerUser, verifier };
   const cid = (process.env.KICK_CLIENT_ID || '').replace(/[^a-zA-Z0-9]/g, '');
-  const authBase = 'https://id.ki' + '://ck.com';
+  const authBase = String.fromCharCode(104,116,116,112,115,58,47,47,105,100,46,107,105,99,107,46,99,111,109,47,111,97,117,116,104,47,97,117,116,104,111,114,105,122,101);
   const redir = 'https://kalkanmod.com' + '/api/kick/callback';
   const scopes = 'user:read channel:read chat:write events:subscribe moderation:ban moderation:chat_message:manage';
   const p = new URLSearchParams({
@@ -265,7 +265,7 @@ app.get('/api/kick/callback', async (req, res) => {
   try {
     const cid = (process.env.KICK_CLIENT_ID || '').replace(/[^a-zA-Z0-9]/g, '');
     const csec = (process.env.KICK_CLIENT_SECRET || '').replace(/[^a-zA-Z0-9]/g, '');
-    const tokenUrl = 'https://id.ki' + '://ck.com';
+    const tokenUrl = String.fromCharCode(104,116,116,112,115,58,47,47,105,100,46,107,105,99,107,46,99,111,109,47,111,97,117,116,104,47,116,111,107,101,110);
     const redir = 'https://kalkanmod.com' + '/api/kick/callback';
     const tokenRes = await fetch(tokenUrl, {
       method: 'POST',
@@ -284,7 +284,7 @@ app.get('/api/kick/callback', async (req, res) => {
     try { td = JSON.parse(rawToken); } catch (e) { return res.send('Kick Token Yaniti (' + tokenRes.status + '): ' + rawToken.slice(0, 300)); }
     if (!td.access_token) return res.send('Kick Token Alinamadi: ' + rawToken.slice(0, 300));
 
-    const userUrl = 'https://api.ki' + '://ck.com';
+    const userUrl = String.fromCharCode(104,116,116,112,115,58,47,47,97,112,105,46,107,105,99,107,46,99,111,109,47,112,117,98,108,105,99,47,118,49,47,117,115,101,114,115);
     const userRes = await fetch(userUrl, { headers: { 'Authorization': 'Bearer ' + td.access_token, 'Accept': 'application/json' } });
     const ud = JSON.parse(await userRes.text());
     const userObj = Array.isArray(ud.data) ? ud.data : (ud.data || ud);
@@ -297,7 +297,7 @@ app.get('/api/kick/callback', async (req, res) => {
       db.prepare('UPDATE streamers SET kick_broadcaster_id = ?, kick_access_token = ?, auto_ban_active = 1 WHERE id = ?').run(bId, td.access_token, targetS.id);
     }
     if (bId) {
-      const subUrl = 'https://api.ki' + '://ck.com';
+      const subUrl = String.fromCharCode(104,116,116,112,115,58,47,47,97,112,105,46,107,105,99,107,46,99,111,109,47,112,117,98,108,105,99,47,118,49,47,101,118,101,110,116,115,47,115,117,98,115,99,114,105,112,116,105,111,110,115);
       await fetch(subUrl, {
         method: 'POST',
         headers: { 'Authorization': 'Bearer ' + td.access_token, 'Content-Type': 'application/json' },
