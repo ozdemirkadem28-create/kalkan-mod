@@ -226,7 +226,7 @@
       navigator.clipboard.writeText(link);
       alert(dict[lang].copied + link);
     }
-    function connectKick() { location.href = '/api/kick/connect?user=${encodeURIComponent(localStorage.getItem('kalkan_user') || '')}&token=' + encodeURIComponent(token); }
+    function connectKick() { const u = encodeURIComponent(localStorage.getItem('kalkan_user') || ''); const tk = encodeURIComponent(localStorage.getItem('kalkan_token') || token || ''); location.href = '/api/kick/connect?user=' + u + '&token=' + tk; }
     async function saveAutoBan() {
       await fetch('/api/admin/settings', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': localStorage.getItem('kalkan_token') || token || '' }, body: JSON.stringify({ kickBroadcasterId: '', kickAccessToken: '', bannedWords: '', autoBanActive: document.getElementById('autoBanCheck').checked }) });
       document.getElementById('settingsMsg').textContent = dict[lang].saved;
