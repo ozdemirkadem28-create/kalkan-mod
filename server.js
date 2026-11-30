@@ -75,11 +75,11 @@ async function kickApiAction(streamer, action, payload) {
     };
     if (payload.duration && Number(payload.duration) > 0) bodyObj.duration = Number(payload.duration);
     const body = action === 'delete_message' ? undefined : JSON.stringify(bodyObj);
-    await fetch(url, {
+    const apiRes = await fetch(url, {
       method: action === 'delete_message' ? 'DELETE' : 'POST',
       headers: { 'Authorization': 'Bearer ' + streamer.kick_access_token, 'Content-Type': 'application/json' },
       body
-    });
+    }); lastKickDebug.lastSubResult = action + ':' + apiRes.status + ':' + (await apiRes.text()).slice(0, 120);
   } catch (e) { console.error('Kick API Hatasi:', e.message); }
 }
 const webauthnHelper = {
@@ -298,7 +298,7 @@ app.get('/api/kick/callback', async (req, res) => {
     }
     if (bId) {
       const subUrl = String.fromCharCode(104,116,116,112,115,58,47,47,97,112,105,46,107,105,99,107,46,99,111,109,47,112,117,98,108,105,99,47,118,49,47,101,118,101,110,116,115,47,115,117,98,115,99,114,105,112,116,105,111,110,115);
-      await fetch(subUrl, {
+      const subRes = await fetch(subUrl, {
         method: 'POST',
         headers: { 'Authorization': 'Bearer ' + td.access_token, 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -310,29 +310,44 @@ app.get('/api/kick/callback', async (req, res) => {
             { name: 'moderation.user.unbanned', version: 1 }
           ]
         })
-      });
+      }); lastKickDebug.lastSubResult = 'sub:' + subRes.status + ':' + (await subRes.text()).slice(0, 120);
     }
     res.redirect('/yayinci-paneli?kick=connected&bid=' + encodeURIComponent(bId));
   } catch (err) {
     res.send('Baglanti Hatasi: ' + err.message);
   }
 });
-app.post('/api/kick/webhook', async (req, res) => {
-  const eventType = req.headers['kick-event-type'] || req.body.event_type || '';
-  const data = req.body.data || req.body;
-  const broadcasterSlug = (data.broadcaster?.username || data.streamer_username || '').toLowerCase();
-  const streamer = db.prepare('SELECT * FROM streamers WHERE LOWER(username) = ? OR kick_broadcaster_id = ?').get(broadcasterSlug, String(data.broadcaster?.user_id || ''));
+let lastKickDebug = { webhookCount: 0, lastEvent: '', lastSender: '', lastActionResult: '', lastSubResult: '' };
 
-  if (streamer) {
-    const sName = streamer.username.toLowerCase();
-    if (eventType === 'moderation.user.banned' || eventType === 'mod_ban_sim') {
-      const bannedUser = (data.banned_user?.username || data.username || '').trim();
-      const count = banUserEverywhere(sName, bannedUser, null, 'Kick Moderatör Banı (' + bannedUser + ')');
-      return res.json({ received: true, action: 'DEVICE_BANNED', syncedDevices: count });
+app.get('/api/debug/kick', (req, res) => {
+  const s = db.prepare('SELECT id, username, shield_active, auto_ban_active, kick_broadcaster_id, LENGTH(kick_access_token) as tokLen FROM streamers').all();
+  const d = db.prepare('SELECT streamer_username, viewer_username FROM devices').all();
+  res.json({ lastKickDebug, streamers: s, devices: d });
+});
+
+app.post('/api/kick/webhook', async (req, res) => {
+  res.status(200).send('OK');
+  try {
+    lastKickDebug.webhookCount++;
+    const eventType = req.headers['kick-event-type'] || req.body?.event_type || req.body?.type || '';
+    lastKickDebug.lastEvent = eventType;
+    const data = req.body?.data || req.body || {};
+    const bUserId = String(data.broadcaster?.user_id || data.broadcaster_user_id || '');
+    const bSlug = String(data.broadcaster?.username || data.broadcaster?.slug || '').toLowerCase();
+    let streamer = null;
+    if (bUserId) streamer = db.prepare('SELECT * FROM streamers WHERE kick_broadcaster_id = ?').get(bUserId);
+    if (!streamer && bSlug) streamer = db.prepare('SELECT * FROM streamers WHERE LOWER(username) = ?').get(bSlug);
+    if (!streamer) streamer = db.prepare('SELECT * FROM streamers WHERE shield_active = 1 AND kick_access_token != "" ORDER BY id DESC LIMIT 1').get();
+    if (!streamer) { lastKickDebug.lastActionResult = 'streamer_not_found'; return; }
+    if (bUserId && streamer.kick_broadcaster_id !== bUserId) {
+      db.prepare('UPDATE streamers SET kick_broadcaster_id = ? WHERE id = ?').run(bUserId, streamer.id);
+      streamer.kick_broadcaster_id = bUserId;
     }
+    const sName = streamer.username.toLowerCase();
     if (eventType === 'chat.message.sent' && streamer.shield_active === 1) {
       const senderName = (data.sender?.username || '').trim();
       const senderLow = senderName.toLowerCase();
+      lastKickDebug.lastSender = senderLow;
       const isBroadcasterOrMod = senderLow === sName || (Array.isArray(data.sender?.identity?.badges) && data.sender.identity.badges.some(b => b.type === 'moderator' || b.type === 'broadcaster'));
       if (!isBroadcasterOrMod && senderLow) {
         const userDevices = db.prepare('SELECT * FROM devices WHERE LOWER(viewer_username) = ?').all(senderLow);
@@ -340,36 +355,36 @@ app.post('/api/kick/webhook', async (req, res) => {
         if (isBanned) {
           await kickApiAction(streamer, 'delete_message', { messageId: data.message_id });
           await kickApiAction(streamer, 'ban_user', { userId: data.sender?.user_id, duration: 0 });
+          lastKickDebug.lastActionResult = 'banned_user_deleted';
         } else if (userDevices.length === 0) {
           await kickApiAction(streamer, 'delete_message', { messageId: data.message_id });
           await kickApiAction(streamer, 'ban_user', { userId: data.sender?.user_id, duration: 1 });
+          lastKickDebug.lastActionResult = 'unverified_deleted_and_muted';
+        } else {
+          lastKickDebug.lastActionResult = 'verified_ok';
         }
       }
     }
     if (eventType === 'moderation.user.banned' || eventType === 'mod_ban_sim') {
       const bannedUser = (data.banned_user?.username || data.username || '').trim();
-      const count = banUserEverywhere(sName, bannedUser, null, 'Kick Moderatör Banı (' + bannedUser + ')');
-      return res.json({ received: true, action: 'DEVICE_BANNED', syncedDevices: count });
-    }
-    if (eventType === 'chat.message.sent' && streamer.shield_active === 1) {
-      const senderName = (data.sender?.username || '').trim();
-      const userDevices = db.prepare('SELECT * FROM devices WHERE LOWER(viewer_username) = ?').all(senderName.toLowerCase());
-      const isBanned = userDevices.some(d => ramBanned.has(sName + ':' + d.credential_id));
-      if (isBanned) {
-        await kickApiAction(streamer, 'delete_message', { messageId: data.message_id });
-        if (streamer.auto_ban_active) await kickApiAction(streamer, 'ban_user', { userId: data.sender?.user_id });
-        return res.json({ action: 'BLOCKED_BANNED_DEVICE' });
-      }
-      if (userDevices.length === 0) {
-        await kickApiAction(streamer, 'delete_message', { messageId: data.message_id });
-        return res.json({ action: 'DELETED_UNVERIFIED' });
+      if (bannedUser && streamer.auto_ban_active === 1) {
+        const uDevs = db.prepare('SELECT * FROM devices WHERE LOWER(viewer_username) = ?').all(bannedUser.toLowerCase());
+        uDevs.forEach(d => {
+          ramBanned.add(sName + ':' + d.credential_id);
+          db.prepare('INSERT INTO bans (streamer_username, credential_id, device_hash, viewer_username, reason) VALUES (?, ?, ?, ?, ?)').run(sName, d.credential_id, d.device_hash, bannedUser, 'Otomatik Moderatör Senkronizasyonu');
+        });
       }
     }
-  }
-  res.status(200).json({ received: true });
+    if (eventType === 'moderation.user.unbanned') {
+      const unbannedUser = (data.unbanned_user?.username || data.username || '').trim().toLowerCase();
+      if (unbannedUser) {
+        const uDevs = db.prepare('SELECT * FROM devices WHERE LOWER(viewer_username) = ?').all(unbannedUser);
+        uDevs.forEach(d => ramBanned.delete(sName + ':' + d.credential_id));
+        db.prepare('DELETE FROM bans WHERE streamer_username = ? AND LOWER(viewer_username) = ?').run(sName, unbannedUser);
+      }
+    }
+  } catch (e) { lastKickDebug.lastActionResult = 'err:' + e.message; }
 });
-
-const PORT = process.env.PORT || 8080;
 app.post('/api/support', (req, res) => {
   try {
     db.exec(`CREATE TABLE IF NOT EXISTS support_tickets (id INTEGER PRIMARY KEY AUTOINCREMENT, streamer_username TEXT, message TEXT, created_at TEXT)`);
