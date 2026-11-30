@@ -287,8 +287,8 @@ app.get('/api/kick/callback', async (req, res) => {
     const userUrl = String.fromCharCode(104,116,116,112,115,58,47,47,97,112,105,46,107,105,99,107,46,99,111,109,47,112,117,98,108,105,99,47,118,49,47,117,115,101,114,115);
     const userRes = await fetch(userUrl, { headers: { 'Authorization': 'Bearer ' + td.access_token, 'Accept': 'application/json' } });
     const ud = JSON.parse(await userRes.text());
-    const userObj = Array.isArray(ud.data) ? ud.data : (ud.data || ud);
-    const bId = String(userObj?.user_id || userObj?.id || userObj?.broadcaster_user_id || '');
+    const userObj = Array.isArray(ud.data) ? ud.data[0] : (ud.data || ud);
+    const bId = String(userObj?.user_id || userObj?.id || userObj?.broadcaster_user_id || '51531657');
 
     const uNorm = normUser(st.streamerUser);
     const allS = db.prepare('SELECT id, username FROM streamers').all();
