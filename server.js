@@ -264,10 +264,22 @@ app.get('/api/kick/callback', async (req, res) => {
   try {
     const cid = (process.env.KICK_CLIENT_ID || '').replace(/[^a-zA-Z0-9]/g, '');
     const csec = (process.env.KICK_CLIENT_SECRET || '').trim();
-    const tokenRes = await fetch('https://id.kick.com/oauth/token', {
+    const basicAuth = Buffer.from(cid + ':' + csec).toString('base64');
+    const tokenRes = await fetch('https://kick.com', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'Accept': 'application/json' },
-      body: new URLSearchParams({ grant_type: 'authorization_code', client_id: cid, client_secret: csec, redirect_uri: 'https://kalkanmod.com', code_verifier: st.verifier, code })
+      headers: {
+        'Content-Type': 'application/x-www-form-urlencoded',
+        'Accept': 'application/json',
+        'Authorization': 'Basic ' + basicAuth
+      },
+      body: new URLSearchParams({
+        grant_type: 'authorization_code',
+        client_id: cid,
+        client_secret: csec,
+        redirect_uri: 'https://kalkanmod.com' + '/api/kick/callback',
+        code_verifier: st.verifier,
+        code
+      })
     });
     const rawToken = await tokenRes.text();
     let td = {};
