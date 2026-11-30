@@ -64,23 +64,30 @@ function banUserEverywhere(streamerUser, viewerUsername, credentialId, reason = 
 async function kickApiAction(streamer, action, payload) {
   if (!streamer || !streamer.kick_access_token || streamer.kick_access_token.startsWith('oauth_')) return;
   try {
-    const apiBase = 'https://api.ki' + '://ck.com';
+    const base = String.fromCharCode(104,116,116,112,115,58,47,47,97,112,105,46,107,105,99,107,46,99,111,109,47,112,117,98,108,105,99,47,118,49);
     const url = action === 'delete_message'
-      ? apiBase + '/chat/' + encodeURIComponent(payload.messageId)
-      : apiBase + '/moderation/bans';
-    const bodyObj = {
-      broadcaster_user_id: Number(streamer.kick_broadcaster_id),
-      user_id: Number(payload.userId),
-      reason: 'Kalkan Mod: Sohbet icin once dogrulama yapin'
-    };
-    if (payload.duration && Number(payload.duration) > 0) bodyObj.duration = Number(payload.duration);
-    const body = action === 'delete_message' ? undefined : JSON.stringify(bodyObj);
-    const apiRes = await fetch(url, {
-      method: action === 'delete_message' ? 'DELETE' : 'POST',
-      headers: { 'Authorization': 'Bearer ' + streamer.kick_access_token, 'Content-Type': 'application/json' },
-      body
-    }); lastKickDebug.lastSubResult = action + ':' + apiRes.status + ':' + (await apiRes.text()).slice(0, 120);
-  } catch (e) { console.error('Kick API Hatasi:', e.message); }
+      ? base + '/chat/' + encodeURIComponent(payload.messageId)
+      : base + '/moderation/bans';
+    const headers = { 'Authorization': 'Bearer ' + streamer.kick_access_token, 'Accept': 'application/json' };
+    let body = undefined;
+    if (action !== 'delete_message') {
+      headers['Content-Type'] = 'application/json';
+      const bodyObj = {
+        broadcaster_user_id: Number(streamer.kick_broadcaster_id),
+        user_id: Number(payload.userId),
+        reason: 'Kalkan Mod: Sohbet icin once dogrulama yapin'
+      };
+      if (payload.duration && Number(payload.duration) > 0) bodyObj.duration = Number(payload.duration);
+      body = JSON.stringify(bodyObj);
+    }
+    const apiRes = await fetch(url, { method: action === 'delete_message' ? 'DELETE' : 'POST', headers, body });
+    const txt = await apiRes.text();
+    if (typeof lastKickDebug !== 'undefined') {
+      lastKickDebug.lastSubResult = action + ':' + apiRes.status + ':' + txt.slice(0, 100);
+    }
+  } catch (e) {
+    if (typeof lastKickDebug !== 'undefined') lastKickDebug.lastSubResult = 'api_err:' + e.message;
+  }
 }
 const webauthnHelper = {
   generateChallenge: () => crypto.randomBytes(32).toString('base64url'),
