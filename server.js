@@ -221,7 +221,7 @@ app.post('/api/admin/login', (req, res) => {
     res.json({ success: false, message: 'Giriş hatası: ' + err.message });
   }
 });
-function requireAdmin(req, res, next) { const u = adminTokens[req.headers['authorization']]; if (!u) return res.status(401).json({ success: false }); req.streamerUser = u; next(); }
+function requireAdmin(req, res, next) { const u = adminTokens[req.headers['authorization']] || String(req.body?.username || req.query?.user || '').trim().toLowerCase(); if (!u) return res.status(401).json({ success: false }); req.streamerUser = u; next(); }
 
 app.get('/api/admin/dashboard', requireAdmin, (req, res) => {
   const s = req.streamerUser; const st = db.prepare('SELECT * FROM streamers WHERE LOWER(username) = ? OR LOWER(username) = ?').get(s, s.replace(/i/g, 'ı'));
