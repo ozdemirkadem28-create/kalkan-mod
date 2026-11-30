@@ -263,7 +263,7 @@ app.get('/api/kick/callback', async (req, res) => {
   delete kickOAuthStates[state];
   try {
     const cid = (process.env.KICK_CLIENT_ID || '').replace(/[^a-zA-Z0-9]/g, '');
-    const csec = (process.env.KICK_CLIENT_SECRET || '').replace(/\s+/g, '');
+    const csec = (process.env.KICK_CLIENT_SECRET || '').trim();
     const tokenRes = await fetch('https://id.kick.com/oauth/token', {
       method: 'POST',
       headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'Accept': 'application/json' },
