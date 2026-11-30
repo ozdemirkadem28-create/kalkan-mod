@@ -224,7 +224,7 @@ app.post('/api/admin/login', (req, res) => {
 function requireAdmin(req, res, next) { const u = adminTokens[req.headers['authorization']]; if (!u) return res.status(401).json({ success: false }); req.streamerUser = u; next(); }
 
 app.get('/api/admin/dashboard', requireAdmin, (req, res) => {
-  const s = req.streamerUser; const st = db.prepare('SELECT * FROM streamers WHERE LOWER(username) = ?').get(s);
+  const s = req.streamerUser; const st = db.prepare('SELECT * FROM streamers WHERE LOWER(username) = ? OR LOWER(username) = ?').get(s, s.replace(/i/g, 'ı'));
   const bannedRows = db.prepare('SELECT * FROM banned_devices WHERE LOWER(streamer_username) = ? ORDER BY banned_at DESC').all(s);
   const bannedIds = new Set(bannedRows.map(b => b.credential_id));
   const activeViewers = db.prepare('SELECT * FROM devices ORDER BY id DESC').all().filter(v => !bannedIds.has(v.credential_id));
