@@ -198,7 +198,6 @@
         });
 
         if (location.search.includes('kick=connected')) localStorage.setItem('kalkan_kick_ok', '1'); const kickOk = !!(d.kickBroadcasterId || location.search.includes('kick=connected') || localStorage.getItem('kalkan_kick_ok') === '1'); const kb = document.getElementById('kickStatusBadge'); if (kb && kickOk) { kb.textContent = lang === 'tr' ? '🟢 Kick Kanalı Bağlı' : '🟢 Kick Connected'; kb.style.background = '#065f46'; kb.style.color = '#6ee7b7'; }
-      if (d.kickBroadcasterId || location.search.includes('kick=connected')) { const b = document.getElementById('kickStatusBadge'); if (b) { b.textContent = lang === 'tr' ? '🟢 Kick Kanalı Bağlı' : '🟢 Kick Connected'; b.style.background = '#065f46'; b.style.color = '#6ee7b7'; } }
       document.getElementById('vCount').textContent = activeViewers.length; document.getElementById('statVerified').textContent = activeViewers.length;
         document.getElementById('viewerList').innerHTML = activeViewers.map(v =>
           `<tr><td><b>${v.viewer_username}</b></td><td style="font-family:monospace;font-size:0.85rem;color:#94a3b8;">${v.credential_id.slice(0,18)}...</td><td><button class="btn-ban" onclick="banDevice('${v.credential_id}')">${t.banB}</button></td></tr>`
