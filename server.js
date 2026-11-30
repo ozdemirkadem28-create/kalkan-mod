@@ -192,7 +192,7 @@ app.post('/api/admin/register', (req, res) => {
     if (!u || p.length < 4) return res.json({ success: false, message: 'Kullanıcı adı ve en az 4 haneli şifre girin.' });
     const exists = db.prepare('SELECT * FROM streamers WHERE LOWER(username) = ? OR LOWER(username) = ?').get(u, rawU);
     if (exists) return res.json({ success: false, message: 'Bu yayıncı adı zaten kayıtlı.' });
-    db.prepare('INSERT INTO streamers (username, password, shield_active) VALUES (?, ?, 1)').run(rawU, p);
+    db.prepare('INSERT INTO streamers (username, password_hash, shield_active) VALUES (?, ?, 1)').run(rawU, p);
     const token = crypto.randomBytes(24).toString('hex');
     adminTokens[token] = rawU;
     res.json({ success: true, token, username: rawU });
