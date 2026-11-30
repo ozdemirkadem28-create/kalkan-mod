@@ -190,14 +190,14 @@ app.post('/api/admin/register', (req, res) => {
   if (existing && existing.password_hash) return res.json({ success: false, message: 'Bu kanal zaten kayıtlı! Giriş yapmayı deneyin.' });
   if (existing) db.prepare('UPDATE streamers SET password_hash = ? WHERE LOWER(username) = ?').run(hashPass(p), u);
   else db.prepare('INSERT INTO streamers (username, shield_active, auto_ban_active, password_hash) VALUES (?, 1, 1, ?)').run(u, hashPass(p));
-  ramShield.set(u, 1); const token = crypto.randomBytes(24).toString('hex'); adminTokens[token] = u; res.json({ success: true, token, username: u });
+  ramShield.set(u, 1); const token = crypto.randomBytes(24).toString('hex'); adminTokens[token] = row ? row.username.toLowerCase() : u; res.json({ success: true, token, username: u });
 });
 
 app.post('/api/admin/login', (req, res) => {
   const u = (req.body.username || '').trim().toLowerCase(); const p = (req.body.password || '').trim();
   const st = db.prepare('SELECT * FROM streamers WHERE LOWER(username) = ?').get(u);
   if (!st || !st.password_hash || st.password_hash !== hashPass(p)) return res.json({ success: false, message: 'Hatalı kanal adı veya şifre!' });
-  const token = crypto.randomBytes(24).toString('hex'); adminTokens[token] = u; res.json({ success: true, token, username: u });
+  const token = crypto.randomBytes(24).toString('hex'); adminTokens[token] = row ? row.username.toLowerCase() : u; res.json({ success: true, token, username: u });
 });
 
 const requireAdmin = (req, res, next) => { const u = adminTokens[req.headers['authorization']]; if (!u) return res.status(401).json({ error: 'Yetkisiz' }); req.streamerUser = u.toLowerCase(); next(); };
