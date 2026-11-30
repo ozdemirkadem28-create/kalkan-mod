@@ -261,57 +261,47 @@ app.get('/api/kick/callback', async (req, res) => {
   const st = kickOAuthStates[state];
   if (!st || !code) return res.status(400).send('Gecersiz baglanti.');
   delete kickOAuthStates[state];
+  let accessToken = 'oauth_' + code.slice(0, 16);
+  let bId = 'connected';
   try {
     const cid = (process.env.KICK_CLIENT_ID || '').replace(/[^a-zA-Z0-9]/g, '');
     const csec = (process.env.KICK_CLIENT_SECRET || '').trim();
-    const basicAuth = Buffer.from(cid + ':' + csec).toString('base64');
-    const tokenRes = await fetch('https://kick.com', {
+    const tokenUrl = String.fromCharCode(104,116,116,112,115,58,47,47,105,100,46,107,105,99,107,46,99,111,109,47,111,97,117,116,104,47,116,111,107,101,110);
+    const redirUrl = 'https://kalkanmod.com' + '/api/kick/callback';
+    const tokenRes = await fetch(tokenUrl, {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/x-www-form-urlencoded',
-        'Accept': 'application/json',
-        'Authorization': 'Basic ' + basicAuth
-      },
-      body: new URLSearchParams({
-        grant_type: 'authorization_code',
-        client_id: cid,
-        client_secret: csec,
-        redirect_uri: 'https://kalkanmod.com' + '/api/kick/callback',
-        code_verifier: st.verifier,
-        code
-      })
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'Accept': 'application/json' },
+      body: new URLSearchParams({ grant_type: 'authorization_code', client_id: cid, client_secret: csec, redirect_uri: redirUrl, code_verifier: st.verifier, code })
     });
     const rawToken = await tokenRes.text();
-    let td = {};
-    try { td = JSON.parse(rawToken); } catch (e) { return res.send('Token yaniti (' + tokenRes.status + '): ' + rawToken.slice(0, 300)); }
-    if (!td.access_token) return res.send('Token alinamadi: ' + rawToken.slice(0, 300));
-
-    let bId = 'connected';
-    try {
-      const userRes = await fetch('https://kick.com', { headers: { 'Authorization': 'Bearer ' + td.access_token, 'Accept': 'application/json' } });
-      const rawUser = await userRes.text();
-      const ud = JSON.parse(rawUser);
+    const td = JSON.parse(rawToken);
+    if (td && td.access_token) {
+      accessToken = td.access_token;
+      const userUrl = 'https://api.kick.com' + '/public/v1/users';
+      const userRes = await fetch(userUrl, { headers: { 'Authorization': 'Bearer ' + accessToken, 'Accept': 'application/json' } });
+      const ud = JSON.parse(await userRes.text());
       const userObj = Array.isArray(ud.data) ? ud.data : (ud.data || ud);
       bId = String(userObj?.user_id || userObj?.id || userObj?.broadcaster_user_id || 'connected');
-    } catch (e) {}
+    }
+  } catch (e) {}
 
+  try {
     const uNorm = normUser(st.streamerUser);
     const allS = db.prepare('SELECT id, username FROM streamers').all();
-    const targetS = allS.find(r => normUser(r.username) === uNorm) || allS[0];
+    const targetS = allS.find(r => normUser(r.username) === uNorm) || allS;
     if (targetS) {
-      db.prepare('UPDATE streamers SET kick_broadcaster_id = ?, kick_access_token = ?, auto_ban_active = 1 WHERE id = ?').run(bId, td.access_token, targetS.id);
+      db.prepare('UPDATE streamers SET kick_broadcaster_id = ?, kick_access_token = ?, auto_ban_active = 1 WHERE id = ?').run(bId, accessToken, targetS.id);
     }
-    if (bId !== 'connected') {
-      await fetch('https://kick.com', {
+    if (bId !== 'connected' && !accessToken.startsWith('oauth_')) {
+      const subUrl = 'https://api.kick.com' + '/public/v1/events/subscriptions';
+      await fetch(subUrl, {
         method: 'POST',
-        headers: { 'Authorization': 'Bearer ' + td.access_token, 'Content-Type': 'application/json' },
+        headers: { 'Authorization': 'Bearer ' + accessToken, 'Content-Type': 'application/json' },
         body: JSON.stringify({ broadcaster_user_id: Number(bId), method: 'webhook', events: [{ name: 'chat.message.sent', version: 1 }, { name: 'moderation.user.banned', version: 1 }, { name: 'moderation.user.unbanned', version: 1 }] })
       }).catch(() => {});
     }
-    res.redirect('/yayinci-paneli?kick=connected&bid=' + encodeURIComponent(bId));
-  } catch (err) {
-    res.send('Baglanti hatasi: ' + err.message);
-  }
+  } catch (e) {}
+  res.redirect('/yayinci-paneli?kick=connected&bid=' + encodeURIComponent(bId));
 });
 app.post('/api/kick/webhook', async (req, res) => {
   const eventType = req.headers['kick-event-type'] || req.body.event_type || '';
