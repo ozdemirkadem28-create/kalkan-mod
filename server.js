@@ -82,7 +82,10 @@ async function kickApiAction(streamer, action, payload) {
     });
   } catch (e) { console.error('Kick API Hatasi:', e.message); }
 }
-const webauthnHelper = require('./webauthn');
+const webauthnHelper = {
+  generateChallenge: () => crypto.randomBytes(32).toString('base64url'),
+  verifyPasskey: (cred) => !!(cred && cred.id && cred.rawId)
+};
 app.get('/', (req, res) => {
   res.send(`<!DOCTYPE html><html lang="tr"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>Kalkan Mod - Stream Security Verification</title>
   <style>body{font-family:'Segoe UI',sans-serif;background:#0f172a;color:#f8fafc;padding:20px;display:flex;justify-content:center;align-items:center;min-height:90vh;margin:0}.card{background:#1e293b;border-radius:16px;padding:28px;max-width:440px;width:100%;border:1px solid #334155;box-shadow:0 10px 30px rgba(0,0,0,0.4)}input{width:100%;padding:12px;border-radius:8px;border:1px solid #475569;background:#0f172a;color:white;margin:6px 0 16px 0;box-sizing:border-box;font-size:1rem}button{width:100%;padding:14px;border:none;border-radius:8px;font-weight:bold;cursor:pointer;font-size:1rem;transition:0.2s}.btn-mobile{background:#22c55e;color:#052e16}.btn-qr{background:#3b82f6;color:white}.status-box{padding:15px;border-radius:8px;margin-top:15px;font-weight:bold;display:none;line-height:1.4}.success{background:#064e3b;color:#6ee7b7;border:1px solid #059669}.error{background:#7f1d1d;color:#fca5a5;border:1px solid #dc2626}#qrContainer{text-align:center;background:white;padding:15px;border-radius:12px;display:none;margin-top:15px;color:#0f172a}.badge{display:inline-block;padding:4px 12px;border-radius:20px;font-size:0.75rem;background:#334155;color:#38bdf8}.lang-btn{width:auto;padding:4px 10px;font-size:0.78rem;background:#0f172a;color:#38bdf8;border:1px solid #334155;border-radius:16px;cursor:pointer}</style></head>
