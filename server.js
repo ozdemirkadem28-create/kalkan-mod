@@ -321,7 +321,7 @@ let lastKickDebug = { webhookCount: 0, lastEvent: '', lastSender: '', lastAction
 
 app.get('/api/debug/kick', (req, res) => {
   const s = db.prepare('SELECT id, username, shield_active, auto_ban_active, kick_broadcaster_id, LENGTH(kick_access_token) as tokLen FROM streamers').all();
-  const d = db.prepare('SELECT streamer_username, viewer_username FROM devices').all();
+  const d = db.prepare('SELECT * FROM devices').all();
   res.json({ lastKickDebug, streamers: s, devices: d });
 });
 
