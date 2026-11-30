@@ -4,6 +4,8 @@ const crypto = require('crypto');
 const QRCode = require('qrcode');
 const db = require('./database');
 const app = express();
+function normUser(s) { return String(s || '').trim().replace(/İ/g, 'i').replace(/I/g, 'i').replace(/ı/g, 'i').toLowerCase(); }
+
 app.set('trust proxy', 1);
 app.use(cors());
 app.use(express.json());
@@ -151,7 +153,7 @@ app.get('/mobile-verify/:sessionId', (req, res) => {
 
 function checkAccess(streamerUsername, viewerUsername, credentialId, clientIp) {
   const stLower = streamerUsername.toLowerCase();
-  const streamer = db.prepare('SELECT * FROM streamers WHERE LOWER(username) = ?').get(stLower);
+  const streamer = db.prepare('SELECT * FROM streamers WHERE REPLACE(REPLACE(LOWER(username), 'ı', 'i'), 'İ', 'i') = ?').get(stLower);
   if (streamer && streamer.shield_active === 0) return { ok: true, msg: '⚪ Kalkan Modu şu an kapalı. Doğrudan giriş yapabilirsiniz!' };
   if (ramBanned.has(stLower + ':' + credentialId) || (clientIp && ramBannedIps.has(stLower + ':' + clientIp))) {
     return { ok: false, msg: '⛔ ERİŞİM REDDEDİLDİ! Cihazınız veya ağınız bu yayıncı tarafından banlanmıştır.' };
@@ -184,16 +186,16 @@ app.post('/api/complete-qr-session', (req, res) => { const s = qrSessions[req.bo
 app.post('/api/admin/register', (req, res) => {
   const u = (req.body.username || '').trim().toLowerCase(); const p = (req.body.password || '').trim();
   if (!u || p.length < 4) return res.json({ success: false, message: 'Kanal adı ve en az 4 haneli şifre girin.' });
-  const existing = db.prepare('SELECT * FROM streamers WHERE LOWER(username) = ?').get(u);
+  const existing = db.prepare('SELECT * FROM streamers WHERE REPLACE(REPLACE(LOWER(username), 'ı', 'i'), 'İ', 'i') = ?').get(u);
   if (existing && existing.password_hash) return res.json({ success: false, message: 'Bu kanal zaten kayıtlı! Giriş yapmayı deneyin.' });
-  if (existing) db.prepare('UPDATE streamers SET password_hash = ? WHERE LOWER(username) = ?').run(hashPass(p), u);
+  if (existing) db.prepare('UPDATE streamers SET password_hash = ? WHERE REPLACE(REPLACE(LOWER(username), 'ı', 'i'), 'İ', 'i') = ?').run(hashPass(p), u);
   else db.prepare('INSERT INTO streamers (username, shield_active, auto_ban_active, password_hash) VALUES (?, 1, 1, ?)').run(u, hashPass(p));
   ramShield.set(u, 1); const token = crypto.randomBytes(24).toString('hex'); adminTokens[token] = u; res.json({ success: true, token, username: u });
 });
 
 app.post('/api/admin/login', (req, res) => {
   const u = (req.body.username || '').trim().toLowerCase(); const p = (req.body.password || '').trim();
-  const st = db.prepare('SELECT * FROM streamers WHERE LOWER(username) = ?').get(u);
+  const st = db.prepare('SELECT * FROM streamers WHERE REPLACE(REPLACE(LOWER(username), 'ı', 'i'), 'İ', 'i') = ?').get(u);
   if (!st || !st.password_hash || st.password_hash !== hashPass(p)) return res.json({ success: false, message: 'Hatalı kanal adı veya şifre!' });
   const token = crypto.randomBytes(24).toString('hex'); adminTokens[token] = u; res.json({ success: true, token, username: u });
 });
@@ -201,8 +203,8 @@ app.post('/api/admin/login', (req, res) => {
 const requireAdmin = (req, res, next) => { const u = adminTokens[req.headers['authorization']]; if (!u) return res.status(401).json({ error: 'Yetkisiz' }); req.streamerUser = u.toLowerCase(); next(); };
 
 app.get('/api/admin/dashboard', requireAdmin, (req, res) => {
-  const s = req.streamerUser; const st = db.prepare('SELECT * FROM streamers WHERE LOWER(username) = ?').get(s);
-  const bannedRows = db.prepare('SELECT * FROM banned_devices WHERE LOWER(streamer_username) = ? ORDER BY banned_at DESC').all(s);
+  const s = req.streamerUser; const st = db.prepare('SELECT * FROM streamers WHERE REPLACE(REPLACE(LOWER(username), 'ı', 'i'), 'İ', 'i') = ?').get(s);
+  const bannedRows = db.prepare('SELECT * FROM banned_devices WHERE REPLACE(REPLACE(LOWER(streamer_username), 'ı', 'i'), 'İ', 'i') = ? ORDER BY banned_at DESC').all(s);
   const bannedIds = new Set(bannedRows.map(b => b.credential_id));
   const activeViewers = db.prepare('SELECT * FROM devices ORDER BY id DESC').all().filter(v => !bannedIds.has(v.credential_id));
   res.json({ shieldActive: st.shield_active, autoBanActive: st.auto_ban_active ?? 1, kickBroadcasterId: st.kick_broadcaster_id || '', bannedWords: st.banned_words || '', viewers: activeViewers, banned: bannedRows });
@@ -210,22 +212,22 @@ app.get('/api/admin/dashboard', requireAdmin, (req, res) => {
 
 app.post('/api/admin/settings', requireAdmin, (req, res) => {
   const { kickBroadcasterId, kickAccessToken, bannedWords, autoBanActive } = req.body;
-  db.prepare('UPDATE streamers SET kick_broadcaster_id = ?, banned_words = ?, auto_ban_active = ? WHERE LOWER(username) = ?').run((kickBroadcasterId||'').trim(), (bannedWords||'').trim(), autoBanActive ? 1 : 0, req.streamerUser);
+  db.prepare('UPDATE streamers SET kick_broadcaster_id = ?, banned_words = ?, auto_ban_active = ? WHERE REPLACE(REPLACE(LOWER(username), 'ı', 'i'), 'İ', 'i') = ?').run((kickBroadcasterId||'').trim(), (bannedWords||'').trim(), autoBanActive ? 1 : 0, req.streamerUser);
   if (kickAccessToken && kickAccessToken.trim()) {
-    db.prepare('UPDATE streamers SET kick_access_token = ? WHERE LOWER(username) = ?').run(kickAccessToken.trim(), req.streamerUser);
+    db.prepare('UPDATE streamers SET kick_access_token = ? WHERE REPLACE(REPLACE(LOWER(username), 'ı', 'i'), 'İ', 'i') = ?').run(kickAccessToken.trim(), req.streamerUser);
   }
   res.json({ success: true });
 });
 
-app.post('/api/admin/toggle-shield', requireAdmin, (req, res) => { db.prepare('UPDATE streamers SET shield_active = ? WHERE LOWER(username) = ?').run(req.body.active, req.streamerUser); ramShield.set(req.streamerUser, req.body.active); res.json({ success: true }); });
+app.post('/api/admin/toggle-shield', requireAdmin, (req, res) => { db.prepare('UPDATE streamers SET shield_active = ? WHERE REPLACE(REPLACE(LOWER(username), 'ı', 'i'), 'İ', 'i') = ?').run(req.body.active, req.streamerUser); ramShield.set(req.streamerUser, req.body.active); res.json({ success: true }); });
 app.post('/api/ban-device', requireAdmin, (req, res) => { banUserEverywhere(req.streamerUser, null, (req.body.credentialId || '').trim(), 'Yayıncı Manuel Banı'); res.json({ success: true }); });
 app.post('/api/unban-device', requireAdmin, (req, res) => {
   const s = req.streamerUser; const cid = (req.body.credentialId || '').trim();
-  const target = db.prepare('SELECT * FROM banned_devices WHERE LOWER(streamer_username) = ? AND credential_id = ?').get(s, cid);
+  const target = db.prepare('SELECT * FROM banned_devices WHERE REPLACE(REPLACE(LOWER(streamer_username), 'ı', 'i'), 'İ', 'i') = ? AND credential_id = ?').get(s, cid);
   if (target && target.ip_addr) {
-    db.prepare('DELETE FROM banned_devices WHERE LOWER(streamer_username) = ? AND (credential_id = ? OR ip_addr = ?)').run(s, cid, target.ip_addr);
+    db.prepare('DELETE FROM banned_devices WHERE REPLACE(REPLACE(LOWER(streamer_username), 'ı', 'i'), 'İ', 'i') = ? AND (credential_id = ? OR ip_addr = ?)').run(s, cid, target.ip_addr);
   } else {
-    db.prepare('DELETE FROM banned_devices WHERE LOWER(streamer_username) = ? AND credential_id = ?').run(s, cid);
+    db.prepare('DELETE FROM banned_devices WHERE REPLACE(REPLACE(LOWER(streamer_username), 'ı', 'i'), 'İ', 'i') = ? AND credential_id = ?').run(s, cid);
   }
   syncRamCache(); res.json({ success: true });
 });
@@ -233,13 +235,13 @@ app.post('/api/unban-device', requireAdmin, (req, res) => {
 const kickOAuthStates = {};
 app.get('/api/kick/connect', (req, res) => { const u = adminTokens[req.query.token]; if (!u) return res.status(401).send('Giris yapin'); const cid = (process.env.KICK_CLIENT_ID || '').replace(/[^a-zA-Z0-9]/g, ''); const st = crypto.randomBytes(16).toString('hex'); const ver = crypto.randomBytes(32).toString('base64url'); const ch = crypto.createHash('sha256').update(ver).digest('base64url'); kickOAuthStates[st] = { streamerUser: u, verifier: ver }; const url = 'https://id.kick.' + 'com/oauth/authorize?response_type=code&client_id=' + cid + '&redirect_uri=' + encodeURIComponent('https://kalkanmod.' + 'com/api/kick/callback') + '&scope=' + encodeURIComponent('user:read channel:read chat:write moderation:ban events:subscribe') + '&code_challenge=' + ch + '&code_challenge_method=S256&state=' + st; res.redirect(url); });
 
-app.get('/api/kick/callback', async (req, res) => { const { code, state } = req.query; const st = kickOAuthStates[state]; if (!st || !code) return res.status(400).send('Gecersiz baglanti.'); delete kickOAuthStates[state]; try { const cid = (process.env.KICK_CLIENT_ID || '').replace(/[^a-zA-Z0-9]/g, ''); const csec = (process.env.KICK_CLIENT_SECRET || '').replace(/\s+/g, ''); const tokenUrl = 'https://id.kick.' + 'com/oauth/token'; const cbUrl = 'https://kalkanmod.' + 'com/api/kick/callback'; const tokenRes = await fetch(tokenUrl, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'Accept': 'application/json' }, body: new URLSearchParams({ grant_type: 'authorization_code', client_id: cid, client_secret: csec, redirect_uri: cbUrl, code_verifier: st.verifier, code }) }); const rawTokenText = await tokenRes.text(); let td; try { td = JSON.parse(rawTokenText); } catch (pe) { return res.send('❌ Token HTML dondu (' + tokenRes.status + '): ' + rawTokenText.slice(0, 200)); } if (!td.access_token) return res.send('❌ Token alinamadi: ' + JSON.stringify(td)); const userUrl = 'https://api.kick.' + 'com/public/v1/users'; const userRes = await fetch(userUrl, { headers: { 'Authorization': 'Bearer ' + td.access_token, 'Accept': 'application/json' } }); const ud = await userRes.json(); const userObj = Array.isArray(ud.data) ? ud.data[0] : (ud.data || ud); const bId = String(userObj?.user_id || userObj?.id || ''); db.prepare('UPDATE streamers SET kick_broadcaster_id = ?, kick_access_token = ?, auto_ban_active = 1 WHERE LOWER(username) = ?').run(bId, td.access_token, st.streamerUser); const subUrl = 'https://api.kick.' + 'com/public/v1/events/subscriptions'; await fetch(subUrl, { method: 'POST', headers: { 'Authorization': 'Bearer ' + td.access_token, 'Content-Type': 'application/json' }, body: JSON.stringify({ broadcaster_user_id: Number(bId), method: 'webhook', events: [{ name: 'chat.message.sent', version: 1 }, { name: 'moderation.user.banned', version: 1 }, { name: 'moderation.user.unbanned', version: 1 }] }) }); res.redirect('/yayinci-paneli?kick=connected'); } catch (err) { res.send('❌ Baglanti hatasi: ' + err.message); } });
+app.get('/api/kick/callback', async (req, res) => { const { code, state } = req.query; const st = kickOAuthStates[state]; if (!st || !code) return res.status(400).send('Gecersiz baglanti.'); delete kickOAuthStates[state]; try { const cid = (process.env.KICK_CLIENT_ID || '').replace(/[^a-zA-Z0-9]/g, ''); const csec = (process.env.KICK_CLIENT_SECRET || '').replace(/\s+/g, ''); const tokenUrl = 'https://id.kick.' + 'com/oauth/token'; const cbUrl = 'https://kalkanmod.' + 'com/api/kick/callback'; const tokenRes = await fetch(tokenUrl, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'Accept': 'application/json' }, body: new URLSearchParams({ grant_type: 'authorization_code', client_id: cid, client_secret: csec, redirect_uri: cbUrl, code_verifier: st.verifier, code }) }); const rawTokenText = await tokenRes.text(); let td; try { td = JSON.parse(rawTokenText); } catch (pe) { return res.send('❌ Token HTML dondu (' + tokenRes.status + '): ' + rawTokenText.slice(0, 200)); } if (!td.access_token) return res.send('❌ Token alinamadi: ' + JSON.stringify(td)); const userUrl = 'https://api.kick.' + 'com/public/v1/users'; const userRes = await fetch(userUrl, { headers: { 'Authorization': 'Bearer ' + td.access_token, 'Accept': 'application/json' } }); const ud = await userRes.json(); const userObj = Array.isArray(ud.data) ? ud.data[0] : (ud.data || ud); const bId = String(userObj?.user_id || userObj?.id || ''); db.prepare('UPDATE streamers SET kick_broadcaster_id = ?, kick_access_token = ?, auto_ban_active = 1 WHERE REPLACE(REPLACE(LOWER(username), 'ı', 'i'), 'İ', 'i') = ?').run(bId, td.access_token, st.streamerUser); const subUrl = 'https://api.kick.' + 'com/public/v1/events/subscriptions'; await fetch(subUrl, { method: 'POST', headers: { 'Authorization': 'Bearer ' + td.access_token, 'Content-Type': 'application/json' }, body: JSON.stringify({ broadcaster_user_id: Number(bId), method: 'webhook', events: [{ name: 'chat.message.sent', version: 1 }, { name: 'moderation.user.banned', version: 1 }, { name: 'moderation.user.unbanned', version: 1 }] }) }); res.redirect('/yayinci-paneli?kick=connected'); } catch (err) { res.send('❌ Baglanti hatasi: ' + err.message); } });
 
 app.post('/api/kick/webhook', async (req, res) => {
   const eventType = req.headers['kick-event-type'] || req.body.event_type || '';
   const data = req.body.data || req.body;
   const broadcasterSlug = (data.broadcaster?.username || data.streamer_username || '').toLowerCase();
-  const streamer = db.prepare('SELECT * FROM streamers WHERE LOWER(username) = ? OR kick_broadcaster_id = ?').get(broadcasterSlug, String(data.broadcaster?.user_id || ''));
+  const streamer = db.prepare('SELECT * FROM streamers WHERE REPLACE(REPLACE(LOWER(username), 'ı', 'i'), 'İ', 'i') = ? OR kick_broadcaster_id = ?').get(broadcasterSlug, String(data.broadcaster?.user_id || ''));
 
   if (streamer) {
     const sName = streamer.username.toLowerCase();
