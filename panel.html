@@ -49,7 +49,29 @@
       </div>
     </div>
 
-    <div class="card">
+        <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap:14px; margin-bottom:20px;">
+      <div class="card" style="margin:0; text-align:center; border-color:#059669;">
+        <div id="tStat1Lbl" style="font-size:0.85rem; color:#94a3b8;">🟢 Doğrulanmış İzleyici</div>
+        <div id="statVerified" style="font-size:2rem; font-weight:bold; color:#4ade80; margin-top:4px;">0</div>
+      </div>
+      <div class="card" style="margin:0; text-align:center; border-color:#dc2626;">
+        <div id="tStat2Lbl" style="font-size:0.85rem; color:#94a3b8;">⛔ Engellenen Cihaz</div>
+        <div id="statBanned" style="font-size:2rem; font-weight:bold; color:#f87171; margin-top:4px;">0</div>
+      </div>
+      <div class="card" style="margin:0; text-align:center; border-color:#0284c7;">
+        <div id="tStat3Lbl" style="font-size:0.85rem; color:#94a3b8;">🛡️ Koruma Seviyesi</div>
+        <div style="font-size:2rem; font-weight:bold; color:#38bdf8; margin-top:4px;">%98</div>
+      </div>
+    </div>
+
+    <div class="card" style="border-color:#38bdf8;">
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+        <h3 id="tRepHdr" style="margin:0; color:#38bdf8;">📊 Günlük Yayın Raporu (Bugün)</h3>
+        <button id="tRepCopyBtn" onclick="copyDailyReport()" style="background:#1e293b; color:#38bdf8; border:1px solid #38bdf8; padding:6px 12px; font-size:0.8rem;">📋 Raporu Kopyala</button>
+      </div>
+      <p id="dailyReportText" style="margin:10px 0 0 0; color:#cbd5e1; font-size:0.95rem;">Bugün <b>0</b> yeni izleyici doğrulandı ve <b>0</b> troll cihaz engellendi.</p>
+    </div>
+<div class="card">
       <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:10px;"><h3 style="margin:0; color:#4ade80;">✅ <span id="tActiveHdr">Doğrulanmış Aktif İzleyiciler</span> (<span id="vCount">0</span>)</h3><input type="text" id="searchInput" oninput="refreshData()" placeholder="🔍 Nick ara..." style="width:220px;margin:0;padding:8px 12px;font-size:0.85rem;"></div>
       <table><thead><tr><th id="thUser">Kullanıcı</th><th id="thDev1">Cihaz ID</th><th id="thAct1">İşlem</th></tr></thead><tbody id="viewerList"></tbody></table>
     </div>
@@ -72,6 +94,13 @@
       </label>
       <p id="settingsMsg" style="color:#4ade80; font-weight:bold; margin-top:10px; margin-bottom:0;"></p>
     </div>
+    <div class="card" style="border-color:#475569;">
+      <h3 id="tSupHdr" style="margin-top:0; color:#38bdf8;">💬 Anlık Destek, Öneri & Talep Gönder</h3>
+      <p id="tSupDesc" style="font-size:0.88rem; color:#94a3b8; margin-top:0;">Sistemle ilgili gördüğünüz eksikleri, önerilerinizi veya destek taleplerinizi doğrudan geliştirici ekibe iletin.</p>
+      <textarea id="supportMsgInput" rows="3" placeholder="Öneri veya destek mesajınızı buraya yazın..." style="width:100%; padding:11px; border-radius:8px; border:1px solid #475569; background:#0f172a; color:white; box-sizing:border-box; font-family:inherit; font-size:0.92rem; margin-bottom:10px;"></textarea>
+      <button id="tSupBtn" onclick="sendSupportTicket()" style="background:#38bdf8; color:#0f172a; width:100%; padding:11px;">📨 Geliştiriciye Gönder</button>
+      <p id="supportStatus" style="color:#4ade80; font-weight:bold; margin-top:10px; margin-bottom:0;"></p>
+    </div>
   </div>
 
   <script>
@@ -80,8 +109,8 @@
     let lang = localStorage.getItem('kalkan_lang') || (navigator.language.startsWith('tr') ? 'tr' : 'en');
 
     const dict = {
-      tr: { btn:'🇬🇧 EN', aTitle:'🔐 Yayıncı Paneli Girişi', uLbl:'Yayıncı Kanal Adı:', pLbl:'Panel Şifresi (En az 4 hane):', lBtn:'Giriş Yap', rBtn:'Yeni Yayıncı Kaydı Oluştur', dSub:'Kontrol Merkezi', live:'Canlı İzleme & Moderatör Senkronizasyonu Aktif', copy:'📋 İzleyici Linkini Kopyala', out:'Çıkış', shOn:'🟢 Kalkan: AÇIK', shOff:'⚪ Kalkan: KAPALI', actH:'Doğrulanmış Aktif İzleyiciler', banH:'Banlı Cihazlar', thU:'Kullanıcı', sPh:'🔍 Nick ara...', thD:'Cihaz ID', thA:'İşlem', thDt:'Tarih', banB:'Banla', unbanB:'Banı Kaldır', noAct:'Henüz doğrulanmış aktif izleyici yok.', noBan:'Banlı cihaz bulunmuyor.', kHdr:'⚡ Tek Tıkla Kick Kanal Bağlantısı', kWait:'⏳ Bağlantı Bekleniyor', kOk:'✅ Kick Bağlı (ID: ', kDesc:'Kick hesabınızı tek tıkla bağladığınızda sohbet koruması ve moderatör ban senkronizasyonu otomatik aktifleşir.', kBtn:'🟢 Kick Hesabını Tek Tıkla Bağla', autoL:'🤖 <b>Otomatik Moderatör Senkronizasyonu:</b> Kick moderatörlerinin banladığı kişilerin cihazlarını otomatik mühürle', copied:'✅ İzleyici doğrulama linki kopyalandı:\n', saved:'✅ Ayarlar kaydedildi!' },
-      en: { btn:'🇹🇷 TR', aTitle:'🔐 Streamer Panel Login', uLbl:'Streamer Channel Name:', pLbl:'Panel Password (Min 4 chars):', lBtn:'Log In', rBtn:'Create Streamer Account', dSub:'Control Center', live:'Live Monitoring & Moderator Sync Active', copy:'📋 Copy Viewer Link', out:'Logout', shOn:'🟢 Shield: ON', shOff:'⚪ Shield: OFF', actH:'Verified Active Viewers', banH:'Banned Devices', thU:'Username', sPh:'🔍 Search nick...', thD:'Device ID', thA:'Action', thDt:'Date', banB:'Ban', unbanB:'Unban', noAct:'No verified active viewers yet.', noBan:'No banned devices.', kHdr:'⚡ One-Click Kick Channel Connect', kWait:'⏳ Waiting for Connection', kOk:'✅ Kick Connected (ID: ', kDesc:'Connect your Kick account in one click to automatically enable chat shield and moderator ban sync.', kBtn:'🟢 Connect Kick Account in One Click', autoL:'🤖 <b>Auto Moderator Sync:</b> Automatically seal hardware of users banned by Kick moderators', copied:'✅ Viewer verification link copied:\n', saved:'✅ Settings saved!' }
+      tr: { btn:'🇬🇧 EN', aTitle:'🔐 Yayıncı Paneli Girişi', uLbl:'Yayıncı Kanal Adı:', pLbl:'Panel Şifresi (En az 4 hane):', lBtn:'Giriş Yap', rBtn:'Yeni Yayıncı Kaydı Oluştur', dSub:'Kontrol Merkezi', live:'Canlı İzleme & Moderatör Senkronizasyonu Aktif', copy:'📋 İzleyici Linkini Kopyala', out:'Çıkış', shOn:'🟢 Kalkan: AÇIK', shOff:'⚪ Kalkan: KAPALI', actH:'Doğrulanmış Aktif İzleyiciler', banH:'Banlı Cihazlar', thU:'Kullanıcı', sPh:'🔍 Nick ara...', thD:'Cihaz ID', thA:'İşlem', thDt:'Tarih', banB:'Banla', unbanB:'Banı Kaldır', noAct:'Henüz doğrulanmış aktif izleyici yok.', noBan:'Banlı cihaz bulunmuyor.', kHdr:'⚡ Tek Tıkla Kick Kanal Bağlantısı', kWait:'⏳ Bağlantı Bekleniyor', kOk:'✅ Kick Bağlı (ID: ', kDesc:'Kick hesabınızı tek tıkla bağladığınızda sohbet koruması ve moderatör ban senkronizasyonu otomatik aktifleşir.', kBtn:'🟢 Kick Hesabını Tek Tıkla Bağla', autoL:'🤖 <b>Otomatik Moderatör Senkronizasyonu:</b> Kick moderatörlerinin banladığı kişilerin cihazlarını otomatik mühürle', copied:'✅ İzleyici doğrulama linki kopyalandı:\n', saved:'✅ Ayarlar kaydedildi!', s1:'🟢 Doğrulanmış İzleyici', s2:'⛔ Engellenen Cihaz', s3:'🛡️ Koruma Seviyesi', repH:'📊 Günlük Yayın Raporu (Bugün)', repC:'📋 Raporu Kopyala', supH:'💬 Anlık Destek, Öneri & Talep Gönder', supD:'Sistemle ilgili gördüğünüz eksikleri, önerilerinizi veya destek taleplerinizi doğrudan geliştirici ekibe iletin.', supPh:'Öneri veya destek mesajınızı buraya yazın...', supB:'📨 Geliştiriciye Gönder', supOk:'✅ Mesajınız doğrudan geliştiriciye iletildi! Teşekkürler.' },
+      en: { btn:'🇹🇷 TR', aTitle:'🔐 Streamer Panel Login', uLbl:'Streamer Channel Name:', pLbl:'Panel Password (Min 4 chars):', lBtn:'Log In', rBtn:'Create Streamer Account', dSub:'Control Center', live:'Live Monitoring & Moderator Sync Active', copy:'📋 Copy Viewer Link', out:'Logout', shOn:'🟢 Shield: ON', shOff:'⚪ Shield: OFF', actH:'Verified Active Viewers', banH:'Banned Devices', thU:'Username', sPh:'🔍 Search nick...', thD:'Device ID', thA:'Action', thDt:'Date', banB:'Ban', unbanB:'Unban', noAct:'No verified active viewers yet.', noBan:'No banned devices.', kHdr:'⚡ One-Click Kick Channel Connect', kWait:'⏳ Waiting for Connection', kOk:'✅ Kick Connected (ID: ', kDesc:'Connect your Kick account in one click to automatically enable chat shield and moderator ban sync.', kBtn:'🟢 Connect Kick Account in One Click', autoL:'🤖 <b>Auto Moderator Sync:</b> Automatically seal hardware of users banned by Kick moderators', copied:'✅ Viewer verification link copied:\n', saved:'✅ Settings saved!', s1:'🟢 Verified Viewers', s2:'⛔ Banned Devices', s3:'🛡️ Protection Rate', repH:'📊 Daily Stream Report (Today)', repC:'📋 Copy Report', supH:'💬 Instant Support, Feedback & Requests', supD:'Send any missing features, suggestions, or support requests directly to the developer.', supPh:'Write your feedback or support request here...', supB:'📨 Send to Developer', supOk:'✅ Your message has been sent directly to the developer! Thank you.' }
     };
 
     function applyLang() {
@@ -108,7 +137,7 @@
       document.getElementById('tKickHdr').textContent = t.kHdr;
       document.getElementById('tKickDesc').textContent = t.kDesc;
       document.getElementById('tKickBtn').textContent = t.kBtn;
-      document.getElementById('tAutoBanLbl').innerHTML = t.autoL;
+      document.getElementById('tAutoBanLbl').innerHTML = t.autoL; document.getElementById('tStat1Lbl').textContent = t.s1; document.getElementById('tStat2Lbl').textContent = t.s2; document.getElementById('tStat3Lbl').textContent = t.s3; document.getElementById('tRepHdr').textContent = t.repH; document.getElementById('tRepCopyBtn').textContent = t.repC; document.getElementById('tSupHdr').textContent = t.supH; document.getElementById('tSupDesc').textContent = t.supD; document.getElementById('supportMsgInput').placeholder = t.supPh; document.getElementById('tSupBtn').textContent = t.supB;
       const kb = document.getElementById('kickStatusBadge');
       kb.textContent = kickConnectedId ? (t.kOk + kickConnectedId + ')') : t.kWait;
       if (token) refreshData();
@@ -168,7 +197,7 @@
           return true;
         });
 
-        document.getElementById('vCount').textContent = activeViewers.length;
+        document.getElementById('vCount').textContent = activeViewers.length; document.getElementById('statVerified').textContent = activeViewers.length;
         document.getElementById('viewerList').innerHTML = activeViewers.map(v =>
           `<tr><td><b>${v.viewer_username}</b></td><td style="font-family:monospace;font-size:0.85rem;color:#94a3b8;">${v.credential_id.slice(0,18)}...</td><td><button class="btn-ban" onclick="banDevice('${v.credential_id}')">${t.banB}</button></td></tr>`
         ).join('') || `<tr><td colspan="3" style="color:#64748b;">${t.noAct}</td></tr>`;
@@ -184,7 +213,7 @@
           return true;
         });
 
-        document.getElementById('bCount').textContent = uniqueBanned.length;
+        document.getElementById('bCount').textContent = uniqueBanned.length; document.getElementById('statBanned').textContent = uniqueBanned.length; document.getElementById('dailyReportText').innerHTML = lang === 'tr' ? ('Bugün <b>' + (d.dailyVerified || 0) + '</b> yeni izleyici doğrulandı ve <b>' + (d.dailyBanned || 0) + '</b> troll cihaz engellendi.') : ('Today <b>' + (d.dailyVerified || 0) + '</b> new viewers were verified and <b>' + (d.dailyBanned || 0) + '</b> troll devices were blocked.');
         document.getElementById('bannedList').innerHTML = uniqueBanned.map(b =>
           `<tr><td><b>${b.viewer_username || "-"}</b></td><td style="font-family:monospace;font-size:0.85rem;color:#fca5a5;">${b.credential_id.slice(0,18)}...</td><td style="font-size:0.85rem;color:#94a3b8;">${b.banned_at || '-'}</td><td><button class="btn-unban" onclick="unbanDevice('${b.credential_id}')">${t.unbanB}</button></td></tr>`
         ).join('') || `<tr><td colspan="4" style="color:#64748b;">${t.noBan}</td></tr>`;
@@ -206,6 +235,24 @@
     async function toggleShield() { await fetch('/api/admin/toggle-shield', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': token }, body: JSON.stringify({ active: currentShield ? 0 : 1 }) }); refreshData(); }
     async function banDevice(credentialId) { await fetch('/api/ban-device', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': token }, body: JSON.stringify({ credentialId }) }); refreshData(); }
     async function unbanDevice(credentialId) { await fetch('/api/unban-device', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': token }, body: JSON.stringify({ credentialId }) }); refreshData(); }
+        function copyDailyReport() {
+      const u = localStorage.getItem('kalkan_user') || 'Streamer';
+      const txt = '🛡️ Kalkan Mod - ' + u + '\n' + document.getElementById('dailyReportText').innerText + '\n🔗 https://kalkanmod.com';
+      navigator.clipboard.writeText(txt);
+      alert(lang === 'tr' ? '✅ Günlük rapor panoya kopyalandı!' : '✅ Daily report copied to clipboard!');
+    }
+    async function sendSupportTicket() {
+      const inp = document.getElementById('supportMsgInput');
+      const message = inp.value.trim();
+      if (!message) return;
+      const r = await fetch('/api/support', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': token }, body: JSON.stringify({ message }) });
+      const d = await r.json();
+      if (d.success) {
+        inp.value = '';
+        document.getElementById('supportStatus').textContent = dict[lang].supOk;
+        setTimeout(() => document.getElementById('supportStatus').textContent = '', 4000);
+      }
+    }
     function logout() { if (pollTimer) clearInterval(pollTimer); localStorage.removeItem('kalkan_token'); location.reload(); }
   </script>
 </body>

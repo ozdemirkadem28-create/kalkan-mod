@@ -267,4 +267,27 @@ app.post('/api/kick/webhook', async (req, res) => {
 });
 
 const PORT = process.env.PORT || 8080;
+app.post('/api/support', async (req, res) => {
+  const u = adminTokens[req.headers['authorization']];
+  if (!u) return res.status(401).json({ success: false });
+  const msg = String(req.body.message || '').trim().slice(0, 1000);
+  if (!msg) return res.json({ success: false });
+  const now = new Date().toISOString().replace('T', ' ').slice(0, 19);
+  db.prepare('INSERT INTO support_tickets (streamer_username, message, created_at) VALUES (?, ?, ?)').run(u, msg, now);
+  const wh = (process.env.SUPPORT_DISCORD_WEBHOOK || '').trim();
+  if (wh) {
+    try {
+      await fetch(wh, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ content: '🛡️ **Yeni Kalkan Mod Destek/Öneri Talebi**\n👤 **Yayıncı:** ' + u + '\n🕒 **Tarih:** ' + now + '\n💬 **Mesaj:** ' + msg }) });
+    } catch (e) {}
+  }
+  res.json({ success: true });
+});
+
+app.get('/kurucu-destek', (req, res) => {
+  const key = (process.env.FOUNDER_KEY || 'kalkan2026').trim();
+  if (req.query.sifre !== key) return res.status(401).send('<body style="background:#0f172a;color:#fca5a5;font-family:sans-serif;padding:40px;text-align:center;"><h3>🔒 Yetkisiz Erişim</h3><p>URL sonuna ?sifre=SIFRENIZ ekleyin.</p></body>');
+  const rows = db.prepare('SELECT * FROM support_tickets ORDER BY id DESC LIMIT 100').all();
+  const listHtml = rows.map(r => `<div style="background:#1e293b;border:1px solid #334155;border-radius:10px;padding:15px;margin-bottom:12px;"><div style="color:#38bdf8;font-weight:bold;">👤 ${r.streamer_username} <span style="color:#94a3b8;font-size:0.8rem;float:right;">🕒 ${r.created_at}</span></div><p style="margin:8px 0 0 0;color:#f8fafc;white-space:pre-wrap;">${r.message.replace(/</g,'&lt;')}</p></div>`).join('') || '<p style="color:#94a3b8;">Henüz gelen mesaj yok.</p>';
+  res.send(`<!DOCTYPE html><html><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0"><title>Kalkan Mod - Kurucu Destek Kutusu</title></head><body style="background:#0f172a;color:#f8fafc;font-family:sans-serif;max-width:750px;margin:auto;padding:20px;"><h2 style="color:#38bdf8;">📬 Yayıncı Destek & Öneri Gelen Kutusu (${rows.length})</h2>${listHtml}</body></html>`);
+});
 app.listen(PORT, '0.0.0.0', () => console.log('🚀 Kalkan Mod Tam Surum Sunucusu Hazir (Port: ' + PORT + ')'));
