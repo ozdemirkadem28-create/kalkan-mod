@@ -106,7 +106,15 @@ app.get('/', (req, res) => {
   <div id="resultBox" class="status-box"></div>
   <p id="tPrivacy" style="font-size:0.75rem;color:#64748b;text-align:center;margin-top:16px;margin-bottom:0;">🔒 Biyometrik verileriniz cihazınızdan dışarı çıkmaz.</p>
   <div style="text-align:center;margin-top:14px;padding-top:12px;border-top:1px solid #334155;"><a id="tAdminLink" href="/yayinci-paneli" style="color:#38bdf8;text-decoration:none;font-size:0.85rem;font-weight:600;">🛡️ Yayıncı Kontrol Paneli Girişi →</a></div></div>
-  <script>${webauthnHelper}
+  <script>
+async function getOrCreateDeviceId(v) {
+  let id = localStorage.getItem('kalkan_dev_id');
+  if (!id) {
+    id = 'dev_' + Math.random().toString(36).slice(2) + Date.now().toString(36);
+    localStorage.setItem('kalkan_dev_id', id);
+  }
+  return id;
+}
   const urlP=new URLSearchParams(location.search);
   if(urlP.get('kanal')){const sn=document.getElementById('streamerName');sn.value=urlP.get('kanal');sn.readOnly=true;sn.style.opacity='0.75';sn.style.cursor='not-allowed';sn.style.borderColor='#38bdf8';}
   const isMobile=/Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
@@ -122,7 +130,7 @@ app.get('/', (req, res) => {
   applyLang();
   let timer=null,liveWatch=null;
   function startLiveWatch(s,cid){if(liveWatch)clearInterval(liveWatch);liveWatch=setInterval(async()=>{try{const r=await fetch('/api/check-live-status',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({streamerUsername:s,credentialId:cid})});const d=await r.json();if(d.banned){clearInterval(liveWatch);const rb=document.getElementById('resultBox');rb.style.display='block';rb.className='status-box error';rb.textContent=trMsg(d.message);}}catch(e){}},2000);}
-  async function verifyDirect(){const s=document.getElementById('streamerName').value.trim(),v=document.getElementById('viewerName').value.trim(),rb=document.getElementById('resultBox');if(!s||!v)return alert(i18n[lang].fill);try{const credId=await getOrCreateDeviceId(v);const r=await fetch('/api/verify-direct',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({streamerUsername:s,viewerUsername:v,credentialId:credId})});const d=await r.json();rb.style.display='block';rb.className=d.success?'status-box success':'status-box error';rb.textContent=trMsg(d.message);if(d.success)startLiveWatch(s,credId);}catch(e){rb.style.display='block';rb.className='status-box error';rb.textContent='❌ Error: '+e.message;}}
+  async function verifyDirect(){const s=document.getElementById('streamerName').value.trim(),v=document.getElementById('viewerName').value.trim(),rb=document.getElementById('resultBox');if(!s||!v)return alert(i18n[lang].fill);try{const credId=await getOrCreateDeviceId(v);const r=await fetch('/api/verify-direct',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({streamerUsername:s,viewerUsername:v,credentialId:credId})});const d=await r.json();rb.style.display='block';rb.className=d.success?'status-box success':'status-box error';rb.textContent=trMsg(d.message);if(d.success){startLiveWatch(s,credId);rb.innerHTML='<div>'+trMsg(d.message)+'</div><a href="https://kick.com+'" style="display:inline-block;margin-top:10px;padding:10px 18px;background:#53fc18;color:#000;font-weight:800;border-radius:8px;text-decoration:none;">💬 Kick Sohbetine Dön ('+s+')</a>';}}catch(e){rb.style.display='block';rb.className='status-box error';rb.textContent='❌ Error: '+e.message;}}
   async function startQrLogin(){const s=document.getElementById('streamerName').value.trim(),v=document.getElementById('viewerName').value.trim();if(!s||!v)return alert(i18n[lang].fill);document.getElementById('resultBox').style.display='none';const r=await fetch('/api/create-qr-session',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({streamerUsername:s,viewerUsername:v})});const d=await r.json();document.getElementById('qrImage').src=d.qrDataUrl;document.getElementById('qrContainer').style.display='block';if(timer)clearInterval(timer);timer=setInterval(async()=>{const c=await fetch('/api/check-qr-session/'+d.sessionId);const st=await c.json();if(st.status==='APPROVED'||st.status==='BANNED'){clearInterval(timer);document.getElementById('qrContainer').style.display='none';const rb=document.getElementById('resultBox');rb.style.display='block';rb.className=st.status==='APPROVED'?'status-box success':'status-box error';rb.textContent=trMsg(st.message);if(st.status==='APPROVED'&&st.credentialId)startLiveWatch(s,st.credentialId);}},2000);}
   </script></body></html>`);
 });
@@ -134,7 +142,15 @@ app.get('/mobile-verify/:sessionId', (req, res) => {
   <style>body{font-family:sans-serif;background:#0f172a;color:white;padding:20px;text-align:center}.box{background:#1e293b;padding:25px;border-radius:15px;margin-top:30px}button{width:100%;padding:16px;background:#22c55e;color:#052e16;border:none;border-radius:10px;font-size:1.1rem;font-weight:bold;margin-top:15px}</style></head>
   <body><div class="box"><h2>📱 PC Oturumu Onayı</h2><p id="desc"></p>
   <button onclick="approve()">✅ Cihazı Onayla</button><p id="msg" style="margin-top:20px;font-weight:bold;"></p></div>
-  <script>${webauthnHelper}
+  <script>
+async function getOrCreateDeviceId(v) {
+  let id = localStorage.getItem('kalkan_dev_id');
+  if (!id) {
+    id = 'dev_' + Math.random().toString(36).slice(2) + Date.now().toString(36);
+    localStorage.setItem('kalkan_dev_id', id);
+  }
+  return id;
+}
   document.getElementById('desc').textContent = ${JSON.stringify(s.streamerUsername)} + ' yayınına ' + ${JSON.stringify(s.viewerUsername)} + ' hesabıyla girişi onaylayın.';
   async function approve(){const msg=document.getElementById('msg');try{const credId=await getOrCreateDeviceId(${JSON.stringify(s.viewerUsername)});const r=await fetch('/api/complete-qr-session',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({sessionId:${JSON.stringify(req.params.sessionId)},credentialId:credId})});const d=await r.json();msg.textContent=d.message;}catch(e){msg.textContent='❌ Hata: '+e.message;}}</script></body></html>`);
 });
