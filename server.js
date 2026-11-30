@@ -266,15 +266,23 @@ app.get('/api/kick/callback', async (req, res) => {
     const csec = (process.env.KICK_CLIENT_SECRET || '').replace(/\s+/g, '');
     const tokenRes = await fetch('https://kick.com', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'Accept': 'application/json', 'User-Agent': 'KalkanMod/1.0 (https://kalkanmod.com)' },
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'Accept': 'application/json' },
       body: new URLSearchParams({ grant_type: 'authorization_code', client_id: cid, client_secret: csec, redirect_uri: 'https://kalkanmod.com', code_verifier: st.verifier, code })
     });
-    const td = await tokenRes.json();
-    if (!td.access_token) return res.send('Token alinamadi: ' + JSON.stringify(td));
-    const userRes = await fetch('https://kick.com', { headers: { 'Authorization': 'Bearer ' + td.access_token, 'Accept': 'application/json', 'User-Agent': 'KalkanMod/1.0 (https://kalkanmod.com)' } });
-    const ud = await userRes.json();
-    const userObj = Array.isArray(ud.data) ? ud.data[0] : (ud.data || ud);
-    const bId = String(userObj?.user_id || userObj?.id || userObj?.broadcaster_user_id || 'connected');
+    const rawToken = await tokenRes.text();
+    let td = {};
+    try { td = JSON.parse(rawToken); } catch (e) { return res.send('Token yaniti (' + tokenRes.status + '): ' + rawToken.slice(0, 300)); }
+    if (!td.access_token) return res.send('Token alinamadi: ' + rawToken.slice(0, 300));
+
+    let bId = 'connected';
+    try {
+      const userRes = await fetch('https://kick.com', { headers: { 'Authorization': 'Bearer ' + td.access_token, 'Accept': 'application/json' } });
+      const rawUser = await userRes.text();
+      const ud = JSON.parse(rawUser);
+      const userObj = Array.isArray(ud.data) ? ud.data : (ud.data || ud);
+      bId = String(userObj?.user_id || userObj?.id || userObj?.broadcaster_user_id || 'connected');
+    } catch (e) {}
+
     const uNorm = normUser(st.streamerUser);
     const allS = db.prepare('SELECT id, username FROM streamers').all();
     const targetS = allS.find(r => normUser(r.username) === uNorm) || allS[0];
