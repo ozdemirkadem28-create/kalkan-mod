@@ -266,12 +266,12 @@ app.get('/api/kick/callback', async (req, res) => {
     const csec = (process.env.KICK_CLIENT_SECRET || '').replace(/\s+/g, '');
     const tokenRes = await fetch('https://kick.com', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'Accept': 'application/json' },
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'Accept': 'application/json', 'User-Agent': 'KalkanMod/1.0 (https://kalkanmod.com)' },
       body: new URLSearchParams({ grant_type: 'authorization_code', client_id: cid, client_secret: csec, redirect_uri: 'https://kalkanmod.com', code_verifier: st.verifier, code })
     });
     const td = await tokenRes.json();
     if (!td.access_token) return res.send('Token alinamadi: ' + JSON.stringify(td));
-    const userRes = await fetch('https://kick.com', { headers: { 'Authorization': 'Bearer ' + td.access_token, 'Accept': 'application/json' } });
+    const userRes = await fetch('https://kick.com', { headers: { 'Authorization': 'Bearer ' + td.access_token, 'Accept': 'application/json', 'User-Agent': 'KalkanMod/1.0 (https://kalkanmod.com)' } });
     const ud = await userRes.json();
     const userObj = Array.isArray(ud.data) ? ud.data[0] : (ud.data || ud);
     const bId = String(userObj?.user_id || userObj?.id || userObj?.broadcaster_user_id || 'connected');
