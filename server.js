@@ -95,7 +95,7 @@ const webauthnHelper = {
 };
 app.get('/', (req, res) => {
   res.send(`<!DOCTYPE html><html lang="tr"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>Kalkan Mod - Stream Security Verification</title>
-  <style>body{font-family:'Segoe UI',sans-serif;background:#0f172a;color:#f8fafc;padding:20px;display:flex;justify-content:center;align-items:center;min-height:90vh;margin:0}.card{background:#1e293b;border-radius:16px;padding:28px;max-width:440px;width:100%;border:1px solid #334155;box-shadow:0 10px 30px rgba(0,0,0,0.4)}input{width:100%;padding:12px;border-radius:8px;border:1px solid #475569;background:#0f172a;color:white;margin:6px 0 16px 0;box-sizing:border-box;font-size:1rem}button{width:100%;padding:14px;border:none;border-radius:8px;font-weight:bold;cursor:pointer;font-size:1rem;transition:0.2s}.btn-mobile{background:#22c55e;color:#052e16}.btn-qr{background:#3b82f6;color:white}.status-box{padding:15px;border-radius:8px;margin-top:15px;font-weight:bold;display:none;line-height:1.4}.success{background:#064e3b;color:#6ee7b7;border:1px solid #059669}.error{background:#7f1d1d;color:#fca5a5;border:1px solid #dc2626}#qrContainer{text-align:center;background:white;padding:15px;border-radius:12px;display:none;margin-top:15px;color:#0f172a}.badge{display:inline-block;padding:4px 12px;border-radius:20px;font-size:0.75rem;background:#334155;color:#38bdf8}.lang-btn{width:auto;padding:4px 10px;font-size:0.78rem;background:#0f172a;color:#38bdf8;border:1px solid #334155;border-radius:16px;cursor:pointer}</style></head>
+  <style>body{font-family:'Segoe UI',sans-serif;background:#0f172a;color:#f8fafc;padding:20px;display:flex;justify-content:center;align-items:center;min-height:90vh;margin:0}.card{background:#1e293b;border-radius:16px;padding:28px;max-width:440px;width:100%;border:1px solid #334155;box-shadow:0 10px 30px rgba(0,0,0,0.4)}input{width:100%;padding:12px;border-radius:8px;border:1px solid #475569;background:#0f172a;color:white;margin:6px 0 16px 0;box-sizing:border-box;font-size:1rem}button{width:100%;padding:14px;border:none;border-radius:8px;font-weight:bold;cursor:pointer;font-size:1rem;transition:0.2s}.btn-mobile{background:#22c55e;color:#052e16}.btn-qr{background:#3b82f6;color:white}.status-box{padding:15px;border-radius:8px;margin-top:15px;font-weight:bold;display:none;line-height:1.4}.success{background:#064e3b;color:#6ee7b7;border:1px solid #059669}.error{background:#7f1d1d;color:#fca5a5;border:1px solid #dc2626}#qrContainer{text-align:center;background:white;padding:15px;border-radius:12px;display:none;margin-top:15px;color:#0f172a}.badge{display:inline-block;padding:4px 12px;border-radius:20px;font-size:0.75rem;background:#334155;color:#38bdf8}.lang-btn{width:auto;padding:4px 10px;font-size:0.78rem;background:#0f172a;color:#38bdf8;border:1px solid #334155;border-radius:16px;cursor:pointer}@media(min-width:769px){#verifyMainBtn{display:none!important;}}@media(max-width:768px){#pcBtn{display:none!important;}}</style></head>
   <body><div class="card"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;"><span id="deviceBadge" class="badge">...</span><button class="lang-btn" onclick="toggleLang()" id="langToggle">🇬🇧 EN</button></div>
   <h2 id="tTitle" style="color:#38bdf8;margin:0 0 15px 0;">🛡️ Yayın Güvenlik Doğrulaması</h2>
   <label id="tStreamerLbl">Yayıncı Kanal Adı:</label><input type="text" id="streamerName" placeholder="Örn: YayıncıAdı">
@@ -148,7 +148,7 @@ async function getOrCreateDeviceId(v) {
     if (d.success) {
       startLiveWatch(s, credId);
       const kickHome = String.fromCharCode(104,116,116,112,115,58,47,47,107,105,99,107,46,99,111,109,47) + encodeURIComponent(s);
-      rb.innerHTML = '<div style="margin-bottom:10px;font-weight:700;">✅ Doğrulama Başarılı! Artık sohbete yazabilirsiniz.</div><a href="' + kickHome + '" style="display:inline-block;padding:12px 20px;background:#53fc18;color:#000;font-weight:800;border-radius:8px;text-decoration:none;">💬 Kick Sohbetine Dön (' + s + ')</a>';
+      setTimeout(function(){ window.location.href = kickHome; }, 1200); rb.innerHTML = '<div style="margin-bottom:10px;font-weight:700;">✅ Doğrulama Başarılı! Sohbete yönlendiriliyorsunuz...</div><a href="' + kickHome + '" style="display:inline-block;padding:12px 20px;background:#53fc18;color:#000;font-weight:800;border-radius:8px;text-decoration:none;">💬 Kick Sohbetine Dön (' + s + ')</a>';
     } else {
       rb.textContent = d.message || 'Doğrulama başarısız.';
     }
@@ -165,7 +165,7 @@ app.get('/mobile-verify/:sessionId', (req, res) => {
   const s = qrSessions[req.params.sessionId];
   if (!s) return res.send('<h2>❌ Süresi dolmuş veya geçersiz QR Kod!</h2>');
   res.send(`<!DOCTYPE html><html lang="tr"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>Telefon Onayı</title>
-  <style>body{font-family:sans-serif;background:#0f172a;color:white;padding:20px;text-align:center}.box{background:#1e293b;padding:25px;border-radius:15px;margin-top:30px}button{width:100%;padding:16px;background:#22c55e;color:#052e16;border:none;border-radius:10px;font-size:1.1rem;font-weight:bold;margin-top:15px}</style></head>
+  <style>body{font-family:sans-serif;background:#0f172a;color:white;padding:20px;text-align:center}.box{background:#1e293b;padding:25px;border-radius:15px;margin-top:30px}button{width:100%;padding:16px;background:#22c55e;color:#052e16;border:none;border-radius:10px;font-size:1.1rem;font-weight:bold;margin-top:15px}@media(min-width:769px){#verifyMainBtn{display:none!important;}}@media(max-width:768px){#pcBtn{display:none!important;}}</style></head>
   <body><div class="box"><h2>📱 PC Oturumu Onayı</h2><p id="desc"></p>
   <button onclick="approve()">✅ Cihazı Onayla</button><p id="msg" style="margin-top:20px;font-weight:bold;"></p></div>
   <script>
@@ -256,7 +256,7 @@ app.get('/api/admin/dashboard', requireAdmin, (req, res) => {
   const s = req.streamerUser; const st = db.prepare('SELECT * FROM streamers WHERE LOWER(username) = ? OR LOWER(username) = ?').get(s, s.replace(/i/g, 'ı'));
   const bannedRows = db.prepare('SELECT * FROM banned_devices WHERE LOWER(streamer_username) = ? ORDER BY banned_at DESC').all(s);
   const bannedIds = new Set(bannedRows.map(b => b.credential_id));
-  const activeViewers = db.prepare('SELECT * FROM devices ORDER BY id DESC').all().filter(v => !bannedIds.has(v.credential_id));
+  const activeViewers = db.prepare('SELECT * FROM devices ORDER BY verified_at DESC').all().filter(v => !bannedIds.has(v.credential_id));
   res.json({ shieldActive: st.shield_active, autoBanActive: st.auto_ban_active ?? 1, kickBroadcasterId: st.kick_broadcaster_id || (st.kick_access_token ? 'connected' : ''), bannedWords: st.banned_words || '', viewers: activeViewers, banned: bannedRows, dailyVerified: activeViewers.filter(v => (v.verified_at || '').startsWith(new Date().toISOString().slice(0,10))).length, dailyBanned: bannedRows.filter(b => (b.banned_at || '').startsWith(new Date().toISOString().slice(0,10))).length });
 });
 
