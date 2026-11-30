@@ -290,21 +290,23 @@ app.post('/api/kick/webhook', async (req, res) => {
 });
 
 const PORT = process.env.PORT || 8080;
-app.post('/api/support', async (req, res) => {
-  const u = adminTokens[req.headers['authorization']] || String(req.body.username || 'Anonim').trim();
-  const msg = String(req.body.message || '').trim().slice(0, 1000);
-  if (!msg) return res.json({ success: false });
-  const now = new Date().toISOString().replace('T', ' ').slice(0, 19);
-  db.prepare('INSERT INTO support_tickets (streamer_username, message, created_at) VALUES (?, ?, ?)').run(u, msg, now);
-  const wh = (process.env.SUPPORT_DISCORD_WEBHOOK || '').trim();
-  if (wh) {
-    try {
-      await fetch(wh, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ content: '🛡️ **Yeni Kalkan Mod Destek/Öneri Talebi**\n👤 **Yayıncı:** ' + u + '\n🕒 **Tarih:** ' + now + '\n💬 **Mesaj:** ' + msg }) });
-    } catch (e) {}
+app.post('/api/support', (req, res) => {
+  try {
+    db.exec(`CREATE TABLE IF NOT EXISTS support_tickets (id INTEGER PRIMARY KEY AUTOINCREMENT, streamer_username TEXT, message TEXT, created_at TEXT)`);
+    const u = adminTokens[req.headers['authorization']] || String(req.body.username || 'Yayinci').trim() || 'Yayinci';
+    const msg = String(req.body.message || '').trim().slice(0, 1000);
+    if (!msg) return res.json({ success: false });
+    const now = new Date().toISOString().replace('T', ' ').slice(0, 19);
+    db.prepare('INSERT INTO support_tickets (streamer_username, message, created_at) VALUES (?, ?, ?)').run(u, msg, now);
+    const wh = (process.env.SUPPORT_DISCORD_WEBHOOK || '').trim();
+    if (wh) {
+      fetch(wh, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ content: '🛡️ **Yeni Kalkan Mod Destek Talebi**\n👤 **Yayıncı:** ' + u + '\n🕒 **Tarih:** ' + now + '\n💬 **Mesaj:** ' + msg }) }).catch(() => {});
+    }
+    res.json({ success: true });
+  } catch (err) {
+    res.json({ success: false, error: err.message });
   }
-  res.json({ success: true });
 });
-
 app.get('/kurucu-destek', (req, res) => {
   const key = (process.env.FOUNDER_KEY || 'kalkan2026').trim();
   if (req.query.sifre !== key) return res.status(401).send('<body style="background:#0f172a;color:#fca5a5;font-family:sans-serif;padding:40px;text-align:center;"><h3>🔒 Yetkisiz Erişim</h3><p>URL sonuna ?sifre=SIFRENIZ ekleyin.</p></body>');
