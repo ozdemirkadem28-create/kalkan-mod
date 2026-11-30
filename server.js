@@ -302,6 +302,19 @@ app.post('/api/support', (req, res) => {
     if (wh) {
       fetch(wh, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ content: '🛡️ **Yeni Kalkan Mod Destek Talebi**\n👤 **Yayıncı:** ' + u + '\n🕒 **Tarih:** ' + now + '\n💬 **Mesaj:** ' + msg }) }).catch(() => {});
     }
+    const resendKey = (process.env.RESEND_API_KEY || '').trim();
+    if (resendKey) {
+      fetch('https://resend.com', {
+        method: 'POST',
+        headers: { 'Authorization': 'Bearer ' + resendKey, 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          from: 'Kalkan Mod <onboarding@resend.dev>',
+          to: ['kalkanmod@gmail.com'],
+          subject: '🛡️ Yeni Kalkan Mod Destek Talebi (' + u + ')',
+          text: 'Yayıncı: ' + u + '\nTarih: ' + now + '\n\nMesaj:\n' + msg + '\n\nTüm mesajları gör: https://kalkanmod.com'
+        })
+      }).catch(() => {});
+    }
     res.json({ success: true });
   } catch (err) {
     res.json({ success: false, error: err.message });
